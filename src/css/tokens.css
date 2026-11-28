@@ -1,0 +1,298 @@
+/* ==========================================================================
+   Design Tokens — Paleta acessível (WCAG AA/AAA), Tipografia e Esquema de Cores
+   ========================================================================== */
+
+:root {
+  /* Declaração base obrigatória: segue preferência do sistema por padrão */
+  color-scheme: light dark;
+
+  /* Valores brutos — Modo Claro */
+  --bg-page-light: #f6f7fb;
+  --bg-surface-light: #ffffff;
+  --bg-surface-subtle-light: #eef1f7;
+  --bg-hero-light: #ffffff;
+  --text-primary-light: #131722;
+  --text-secondary-light: #475166;
+  --border-default-light: #6e778b;
+  --border-subtle-light: #d6dce8;
+  --brand-light: #c61a27;
+  --brand-hover-light: #a2131e;
+  --brand-on-light: #ffffff;
+  --brand-soft-light: #fde8ea;
+  --brand-soft-text-light: #8f111c;
+  --focus-ring-light: #0b57d0;
+  --error-bg-light: #fff1f2;
+  --error-border-light: #be123c;
+  --error-text-light: #881337;
+  --skeleton-base-light: #e4e8f0;
+  --skeleton-shine-light: #f3f5f9;
+  --shadow-card-light: 0 2px 8px rgb(19 23 34 / 0.06), 0 1px 2px rgb(19 23 34 / 0.04);
+  --shadow-card-hover-light: 0 12px 28px rgb(19 23 34 / 0.12), 0 2px 6px rgb(19 23 34 / 0.06);
+  --shadow-dialog-light: 0 24px 64px rgb(19 23 34 / 0.28);
+  --scrollbar-track-light: #eef1f7;
+  --scrollbar-thumb-light: #6e778b;
+
+  /* Valores brutos — Modo Escuro */
+  --bg-page-dark: #0e121b;
+  --bg-surface-dark: #161c29;
+  --bg-surface-subtle-dark: #1f2738;
+  --bg-hero-dark: #131926;
+  --text-primary-dark: #f3f6fc;
+  --text-secondary-dark: #b5c0d4;
+  --border-default-dark: #8895ad;
+  --border-subtle-dark: #2c374f;
+  --brand-dark: #ff6b74;
+  --brand-hover-dark: #ff858c;
+  --brand-on-dark: #17080a;
+  --brand-soft-dark: #38171d;
+  --brand-soft-text-dark: #ffb4b9;
+  --focus-ring-dark: #7cc0ff;
+  --error-bg-dark: #2d1219;
+  --error-border-dark: #fb7185;
+  --error-text-dark: #ffe4e6;
+  --skeleton-base-dark: #222b3e;
+  --skeleton-shine-dark: #2d3850;
+  --shadow-card-dark: 0 2px 10px rgb(0 0 0 / 0.35);
+  --shadow-card-hover-dark: 0 14px 32px rgb(0 0 0 / 0.5);
+  --shadow-dialog-dark: 0 24px 64px rgb(0 0 0 / 0.65);
+  --scrollbar-track-dark: #161c29;
+  --scrollbar-thumb-dark: #8895ad;
+
+  /* Tokens semânticos (fallback padrão claro) */
+  --color-bg-page: var(--bg-page-light);
+  --color-surface: var(--bg-surface-light);
+  --color-surface-subtle: var(--bg-surface-subtle-light);
+  --color-bg-hero: var(--bg-hero-light);
+  --color-text: var(--text-primary-light);
+  --color-text-muted: var(--text-secondary-light);
+  --color-border: var(--border-default-light);
+  --color-border-subtle: var(--border-subtle-light);
+  --color-brand: var(--brand-light);
+  --color-brand-hover: var(--brand-hover-light);
+  --color-brand-on: var(--brand-on-light);
+  --color-brand-soft: var(--brand-soft-light);
+  --color-brand-soft-text: var(--brand-soft-text-light);
+  --color-focus: var(--focus-ring-light);
+  --color-error-bg: var(--error-bg-light);
+  --color-error-border: var(--error-border-light);
+  --color-error-text: var(--error-text-light);
+  --color-skeleton-base: var(--skeleton-base-light);
+  --color-skeleton-shine: var(--skeleton-shine-light);
+  --shadow-card: var(--shadow-card-light);
+  --shadow-card-hover: var(--shadow-card-hover-light);
+  --shadow-dialog: var(--shadow-dialog-light);
+  --color-scrollbar-track: var(--scrollbar-track-light);
+  --color-scrollbar-thumb: var(--scrollbar-thumb-light);
+
+  /* Fallback obrigatório para navegadores sem suporte a light-dark() */
+  @media (prefers-color-scheme: dark) {
+    --color-bg-page: var(--bg-page-dark);
+    --color-surface: var(--bg-surface-dark);
+    --color-surface-subtle: var(--bg-surface-subtle-dark);
+    --color-bg-hero: var(--bg-hero-dark);
+    --color-text: var(--text-primary-dark);
+    --color-text-muted: var(--text-secondary-dark);
+    --color-border: var(--border-default-dark);
+    --color-border-subtle: var(--border-subtle-dark);
+    --color-brand: var(--brand-dark);
+    --color-brand-hover: var(--brand-hover-dark);
+    --color-brand-on: var(--brand-on-dark);
+    --color-brand-soft: var(--brand-soft-dark);
+    --color-brand-soft-text: var(--brand-soft-text-dark);
+    --color-focus: var(--focus-ring-dark);
+    --color-error-bg: var(--error-bg-dark);
+    --color-error-border: var(--error-border-dark);
+    --color-error-text: var(--error-text-dark);
+    --color-skeleton-base: var(--skeleton-base-dark);
+    --color-skeleton-shine: var(--skeleton-shine-dark);
+    --shadow-card: var(--shadow-card-dark);
+    --shadow-card-hover: var(--shadow-card-hover-dark);
+    --shadow-dialog: var(--shadow-dialog-dark);
+    --color-scrollbar-track: var(--scrollbar-track-dark);
+    --color-scrollbar-thumb: var(--scrollbar-thumb-dark);
+  }
+
+  /* Resolução automática via light-dark() sincronizada com color-scheme */
+  @supports (color: light-dark(white, black)) {
+    --color-bg-page: light-dark(var(--bg-page-light), var(--bg-page-dark));
+    --color-surface: light-dark(var(--bg-surface-light), var(--bg-surface-dark));
+    --color-surface-subtle: light-dark(var(--bg-surface-subtle-light), var(--bg-surface-subtle-dark));
+    --color-bg-hero: light-dark(var(--bg-hero-light), var(--bg-hero-dark));
+    --color-text: light-dark(var(--text-primary-light), var(--text-primary-dark));
+    --color-text-muted: light-dark(var(--text-secondary-light), var(--text-secondary-dark));
+    --color-border: light-dark(var(--border-default-light), var(--border-default-dark));
+    --color-border-subtle: light-dark(var(--border-subtle-light), var(--border-subtle-dark));
+    --color-brand: light-dark(var(--brand-light), var(--brand-dark));
+    --color-brand-hover: light-dark(var(--brand-hover-light), var(--brand-hover-dark));
+    --color-brand-on: light-dark(var(--brand-on-light), var(--brand-on-dark));
+    --color-brand-soft: light-dark(var(--brand-soft-light), var(--brand-soft-dark));
+    --color-brand-soft-text: light-dark(var(--brand-soft-text-light), var(--brand-soft-text-dark));
+    --color-focus: light-dark(var(--focus-ring-light), var(--focus-ring-dark));
+    --color-error-bg: light-dark(var(--error-bg-light), var(--error-bg-dark));
+    --color-error-border: light-dark(var(--error-border-light), var(--error-border-dark));
+    --color-error-text: light-dark(var(--error-text-light), var(--error-text-dark));
+    --color-skeleton-base: light-dark(var(--skeleton-base-light), var(--skeleton-base-dark));
+    --color-skeleton-shine: light-dark(var(--skeleton-shine-light), var(--skeleton-shine-dark));
+    --color-scrollbar-track: light-dark(var(--scrollbar-track-light), var(--scrollbar-track-dark));
+    --color-scrollbar-thumb: light-dark(var(--scrollbar-thumb-light), var(--scrollbar-thumb-dark));
+  }
+
+  /* Mapeia override explícito do <meta name="color-scheme"> de volta para o CSS */
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+    --shadow-card: var(--shadow-card-dark);
+    --shadow-card-hover: var(--shadow-card-hover-dark);
+    --shadow-dialog: var(--shadow-dialog-dark);
+  }
+
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+    --shadow-card: var(--shadow-card-light);
+    --shadow-card-hover: var(--shadow-card-hover-light);
+    --shadow-dialog: var(--shadow-dialog-light);
+  }
+
+  /* Tipografia, raios e espaçamentos */
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", "Fira Code", Consolas, monospace;
+
+  --radius-sm: 0.5rem;
+  --radius-md: 0.875rem;
+  --radius-lg: 1.25rem;
+  --radius-pill: 9999px;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+
+  --container-max: 76rem;
+
+  accent-color: var(--color-brand);
+  scrollbar-color: var(--color-scrollbar-thumb) var(--color-scrollbar-track);
+}
+
+/* Badges de tipo elemental calibrados para contraste mínimo >= 4.5:1 (WCAG AA) */
+.type-badge[data-type="normal"],
+.type-pill[data-type="normal"][aria-pressed="true"] {
+  --type-bg: #5c5c4a;
+  --type-fg: #ffffff;
+}
+.type-badge[data-type="fire"],
+.type-pill[data-type="fire"][aria-pressed="true"] {
+  --type-bg: #c2410c;
+  --type-fg: #ffffff;
+}
+.type-badge[data-type="water"],
+.type-pill[data-type="water"][aria-pressed="true"] {
+  --type-bg: #1d4ed8;
+  --type-fg: #ffffff;
+}
+.type-badge[data-type="electric"],
+.type-pill[data-type="electric"][aria-pressed="true"] {
+  --type-bg: #facc15;
+  --type-fg: #18181b;
+}
+.type-badge[data-type="grass"],
+.type-pill[data-type="grass"][aria-pressed="true"] {
+  --type-bg: #15803d;
+  --type-fg: #ffffff;
+}
+.type-badge[data-type="ice"],
+.type-pill[data-type="ice"][aria-pressed="true"] {
+  --type-bg: #67e8f9;
+  --type-fg: #0f172a;
+}
+.type-badge[data-type="fighting"],
+.type-pill[data-type="fighting"][aria-pressed="true"] {
+  --type-bg: #b91c1c;
+  --type-fg: #ffffff;
+}
+.type-badge[data-type="poison"],
+.type-pill[data-type="poison"][aria-pressed="true"] {
+  --type-bg: #7e22ce;
+  --type-fg: #ffffff;
+}
+.type-badge[data-type="ground"],
+.type-pill[data-type="ground"][aria-pressed="true"] {
+  --type-bg: #d97706;
+  --type-fg: #111827;
+}
+.type-badge[data-type="flying"],
+.type-pill[data-type="flying"][aria-pressed="true"] {
+  --type-bg: #4f46e5;
+  --type-fg: #ffffff;
+}
+.type-badge[data-type="psychic"],
+.type-pill[data-type="psychic"][aria-pressed="true"] {
+  --type-bg: #be185d;
+  --type-fg: #ffffff;
+}
+.type-badge[data-type="bug"],
+.type-pill[data-type="bug"][aria-pressed="true"] {
+  --type-bg: #4d7c0f;
+  --type-fg: #ffffff;
+}
+.type-badge[data-type="rock"],
+.type-pill[data-type="rock"][aria-pressed="true"] {
+  --type-bg: #78683c;
+  --type-fg: #ffffff;
+}
+.type-badge[data-type="ghost"],
+.type-pill[data-type="ghost"][aria-pressed="true"] {
+  --type-bg: #5b21b6;
+  --type-fg: #ffffff;
+}
+.type-badge[data-type="dragon"],
+.type-pill[data-type="dragon"][aria-pressed="true"] {
+  --type-bg: #4338ca;
+  --type-fg: #ffffff;
+}
+.type-badge[data-type="dark"],
+.type-pill[data-type="dark"][aria-pressed="true"] {
+  --type-bg: #374151;
+  --type-fg: #ffffff;
+}
+.type-badge[data-type="steel"],
+.type-pill[data-type="steel"][aria-pressed="true"] {
+  --type-bg: #475569;
+  --type-fg: #ffffff;
+}
+.type-badge[data-type="fairy"],
+.type-pill[data-type="fairy"][aria-pressed="true"] {
+  --type-bg: #f9a8d4;
+  --type-fg: #1f1024;
+}
+
+/* Cores de destaque de cada tipo para detalhe visual sutil no topo do card */
+[data-primary-type="normal"] { --card-accent: #71715c; }
+[data-primary-type="fire"] { --card-accent: #ea580c; }
+[data-primary-type="water"] { --card-accent: #2563eb; }
+[data-primary-type="electric"] { --card-accent: #ca8a04; }
+[data-primary-type="grass"] { --card-accent: #16a34a; }
+[data-primary-type="ice"] { --card-accent: #0891b2; }
+[data-primary-type="fighting"] { --card-accent: #dc2626; }
+[data-primary-type="poison"] { --card-accent: #9333ea; }
+[data-primary-type="ground"] { --card-accent: #d97706; }
+[data-primary-type="flying"] { --card-accent: #6366f1; }
+[data-primary-type="psychic"] { --card-accent: #db2777; }
+[data-primary-type="bug"] { --card-accent: #65a30d; }
+[data-primary-type="rock"] { --card-accent: #927d44; }
+[data-primary-type="ghost"] { --card-accent: #7c3aed; }
+[data-primary-type="dragon"] { --card-accent: #4f46e5; }
+[data-primary-type="dark"] { --card-accent: #4b5563; }
+[data-primary-type="steel"] { --card-accent: #64748b; }
+[data-primary-type="fairy"] { --card-accent: #ec4899; }
+
+/* Suporte ao Modo de Alto Contraste do Windows (Forced Colors Mode) */
+@media (forced-colors: active) {
+  :root {
+    --color-border: CanvasText;
+    --color-border-subtle: CanvasText;
+    --color-focus: Highlight;
+  }
+}

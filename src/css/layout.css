@@ -1,0 +1,265 @@
+/* ==========================================================================
+   Layout — Header, Hero, Painel de Busca/Filtros, Grid de Cards e Footer
+   ========================================================================== */
+
+.site-header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 20;
+  background-color: var(--color-surface);
+  border-block-end: 1px solid var(--color-border-subtle);
+}
+
+.site-header__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-block-size: 4.5rem;
+  padding-block: var(--space-2);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-text);
+  text-decoration: none;
+  min-block-size: 44px;
+}
+
+.brand:hover {
+  color: var(--color-text);
+}
+
+.brand__icon {
+  flex-shrink: 0;
+}
+
+.brand__text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.brand__title {
+  font-size: clamp(1.05rem, 2.2vw, 1.25rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.brand__subtitle {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.main-content {
+  flex: 1;
+  padding-block-end: var(--space-10);
+}
+
+/* Hero enxuto e informativo */
+.hero {
+  background-color: var(--color-bg-hero);
+  border-block-end: 1px solid var(--color-border-subtle);
+  padding-block: clamp(1.5rem, 3.5vw, 2.5rem);
+  margin-block-end: var(--space-6);
+}
+
+.hero__copy {
+  max-inline-size: 44rem;
+}
+
+.hero__title {
+  font-size: clamp(1.65rem, 4vw, 2.4rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  margin-block-end: var(--space-2);
+}
+
+.hero__title:focus {
+  outline: none;
+}
+
+.hero__title:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 6px;
+  border-radius: var(--radius-sm);
+}
+
+.hero__description {
+  font-size: clamp(0.95rem, 1.8vw, 1.05rem);
+  color: var(--color-text-muted);
+}
+
+/* Painel de busca e filtros */
+.controls-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  margin-block-end: var(--space-6);
+}
+
+.search-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.search-field__label {
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.search-field__hint {
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+  margin-block-end: var(--space-2);
+}
+
+.search-field__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.search-input {
+  flex: 1 1 15rem;
+  min-block-size: 48px;
+  padding: 0.625rem 1rem;
+  font-size: max(1rem, 1em);
+  background-color: var(--color-bg-page);
+  color: var(--color-text);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.search-input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.filter-bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.filter-bar__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.filter-bar__title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.type-filters {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  padding: var(--space-1) 0 var(--space-2);
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (min-width: 48rem) {
+  .type-filters {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    padding-block-end: var(--space-1);
+  }
+}
+
+/* Cabeçalho do catálogo e grid responsivo */
+.catalog-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-block-end: var(--space-4);
+}
+
+.catalog-heading {
+  font-size: clamp(1.2rem, 2.5vw, 1.5rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.results-summary {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.pokemon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 235px), 1fr));
+  gap: clamp(0.875rem, 2vw, 1.25rem);
+  padding: 0;
+  list-style: none;
+}
+
+.pokemon-grid__item {
+  display: flex;
+}
+
+.pagination-bar {
+  display: flex;
+  justify-content: center;
+  margin-block-start: var(--space-8);
+}
+
+/* Rodapé */
+.site-footer {
+  margin-block-start: auto;
+  background-color: var(--color-surface);
+  border-block-start: 1px solid var(--color-border-subtle);
+  padding-block: var(--space-6);
+}
+
+.site-footer__inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  text-align: center;
+  font-size: 0.9rem;
+  color: var(--color-text-muted);
+}
+
+@media (min-width: 48rem) {
+  .site-footer__inner {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    text-align: start;
+  }
+}
+
+@media (pointer: coarse) {
+  .search-input {
+    min-block-size: 52px;
+  }
+}
