@@ -1,0 +1,12 @@
+# Arquivos temporários de sistema operacional
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Diretórios de editores e logs
+.vscode/
+.idea/
+*.log
+
+# Dependências locais (caso usadas para ferramentas auxiliares)
+node_modules/
