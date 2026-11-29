@@ -1,6 +1,6 @@
 # PokéDex Explorer
 
-Aplicação web responsiva e acessível desenvolvida por **Murilo Marinho Dantas** para a avaliação prática de Desenvolvimento Front-End (**UNIFAN**), consumindo a API REST pública [PokeAPI](https://pokeapi.co/).
+Aplicação web responsiva e acessível desenvolvida por **Murilo Marinho Dantas** para a avaliação prática da disciplina de **Programação Front-End** (curso de **Engenharia de Software** — **UNIFAN**), consumindo a API REST pública [PokeAPI](https://pokeapi.co/).
 
 ## Funcionalidades
 
@@ -58,6 +58,11 @@ npx serve .
 
 Depois acesse `http://localhost:8080` no navegador.
 
+## Links
+
+- **Aplicação online (GitHub Pages):** https://ol1rum.github.io/pokedex-explorer/
+- **Repositório público:** https://github.com/ol1rum/pokedex-explorer
+
 ## Autor
 
-**Murilo Marinho Dantas** — Desenvolvimento Front-End (UNIFAN)
+**Murilo Marinho Dantas** — Engenharia de Software · Programação Front-End (UNIFAN)
