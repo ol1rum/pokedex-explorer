@@ -4,7 +4,7 @@ Aplicação web responsiva e acessível desenvolvida por **Murilo Marinho Dantas
 
 ## Funcionalidades
 
-- **Catálogo com carregamento automático (Scroll Infinito)**: listagem progressiva automática ao rolar até o final da página (`IntersectionObserver`), com botão de apoio acessível e cache em memória (`Map`) para evitar requisições redundantes.
+- **Catálogo com carregamento automático (Scroll Infinito) e cache persistente**: listagem progressiva automática ao rolar até o final da página (`IntersectionObserver`), com botão de apoio acessível e cache persistente em `localStorage` (com TTL de 24h, limite LRU e proteção contra cota) para páginas, detalhes de Pokémon, tipos e cadeias evolutivas.
 - **Busca por nome ou número**: consulta direta à PokeAPI com normalização de entrada (aceita `#025`, `025`, `25` ou `pikachu`), cancelamento de requisições concorrentes (`AbortController`) e tratamento claro de erro 404.
 - **Filtro por tipo elemental**: 18 tipos traduzidos para português com consulta paginada ao endpoint `/type/{name}`.
 - **Construtor de Time (até 6 Pokémon) + Análise de Cobertura Defensiva**: monte e salve uma equipe no `localStorage` e analise automaticamente fraquezas (`2×`/`4×`), resistências, imunidades (`0×`) e média dos atributos base utilizando as relações reais de dano (`damage_relations`) da PokeAPI.
@@ -29,6 +29,7 @@ Aplicação web responsiva e acessível desenvolvida por **Murilo Marinho Dantas
 │   │   └── components.css         # Cards, badges, Time, Comparador, skeletons e modais <dialog>
 │   └── js/
 │       ├── constants.js           # Configurações da PokeAPI e traduções PT-BR
+│       ├── cache.js               # Cache persistente em localStorage (TTL 24h, LRU e proteção de cota)
 │       ├── api.js                 # Cliente fetch + async/await, cache, damage_relations e tradução
 │       ├── battle.js              # Cálculo de fraquezas do time, cobertura defensiva e matchup 1v1
 │       ├── state.js               # Estado centralizado e persistência (favoritos, time e comparador)

@@ -6,6 +6,7 @@ import {
   STAT_LABELS,
   formatPokemonName,
 } from './constants.js';
+import { PersistentCache } from './cache.js';
 
 const TRANSLATION_API_URL = 'https://api.mymemory.translated.net/get';
 const TRANSLATION_CACHE_KEY = 'pokedex-explorer-species-ptbr-v2';
@@ -40,11 +41,23 @@ export class ApiError extends Error {
   }
 }
 
+const persistedPokemonCache = new PersistentCache('pokedex-cache-pokemon-v1', { maxEntries: 200 });
+const pageIndexCache = new PersistentCache('pokedex-cache-pages-v1', { maxEntries: 30 });
+const typeResourceCache = new PersistentCache('pokedex-cache-types-v1', { maxEntries: 20 });
+const evolutionChainCache = new PersistentCache('pokedex-cache-evolutions-v1', { maxEntries: 150 });
+
 const pokemonCache = new Map();
-const typeIndexCache = new Map();
-const typeRelationsCache = new Map();
 const speciesCache = new Map();
-const evolutionChainCache = new Map();
+
+// Hidrata lookup rápido por ID e nome a partir dos Pokémon persistidos no localStorage
+for (const cachedPokemon of persistedPokemonCache.values()) {
+  if (cachedPokemon?.id && cachedPokemon?.name) {
+    pokemonCache.set(String(cachedPokemon.id), cachedPokemon);
+    pokemonCache.set(cachedPokemon.name.toLowerCase(), cachedPokemon);
+  }
+}
+
+export const getCachedPokemons = () => persistedPokemonCache.values();
 
 const loadPersistedTranslations = () => {
   try {
@@ -195,21 +208,19 @@ const normalizeTypeRelations = (damageRelations = {}) => ({
 });
 
 const fetchTypeResource = async (type, { signal } = {}) => {
-  if (typeIndexCache.has(type) && typeRelationsCache.has(type)) {
-    return {
-      entries: typeIndexCache.get(type),
-      relations: typeRelationsCache.get(type),
-    };
+  const cached = typeResourceCache.get(type);
+  if (cached?.entries && cached?.relations) {
+    return cached;
   }
 
   const data = await fetchJson(`${API_BASE_URL}/type/${encodeURIComponent(type)}`, { signal });
   const entries = (data.pokemon ?? []).map((item) => item.pokemon.name);
   const relations = normalizeTypeRelations(data.damage_relations);
+  const resource = { entries, relations };
 
-  typeIndexCache.set(type, entries);
-  typeRelationsCache.set(type, relations);
+  typeResourceCache.set(type, resource);
 
-  return { entries, relations };
+  return resource;
 };
 
 export const fetchTypeRelations = async (types, { signal } = {}) => {
@@ -217,8 +228,9 @@ export const fetchTypeRelations = async (types, { signal } = {}) => {
   const relationsMap = new Map();
 
   const missing = uniqueTypes.filter((type) => {
-    if (typeRelationsCache.has(type)) {
-      relationsMap.set(type, typeRelationsCache.get(type));
+    const cached = typeResourceCache.get(type);
+    if (cached?.relations) {
+      relationsMap.set(type, cached.relations);
       return false;
     }
     return true;
@@ -269,6 +281,7 @@ export const fetchPokemonDetail = async (identifier, { signal } = {}) => {
 
   pokemonCache.set(String(pokemon.id), pokemon);
   pokemonCache.set(pokemon.name.toLowerCase(), pokemon);
+  persistedPokemonCache.set(String(pokemon.id), pokemon);
 
   return pokemon;
 };
@@ -301,14 +314,27 @@ const resolvePokemonBatch = async (identifiers, { signal } = {}) => {
 };
 
 export const fetchPokemonPage = async ({ limit = PAGE_SIZE, offset = 0, signal } = {}) => {
-  const data = await fetchJson(`${API_BASE_URL}/pokemon?limit=${limit}&offset=${offset}`, { signal });
-  const names = (data.results ?? []).map((entry) => entry.name);
-  const items = await resolvePokemonBatch(names, { signal });
+  const pageKey = `${limit}:${offset}`;
+  let pageData = pageIndexCache.get(pageKey);
+
+  if (!pageData) {
+    const data = await fetchJson(`${API_BASE_URL}/pokemon?limit=${limit}&offset=${offset}`, {
+      signal,
+    });
+    pageData = {
+      names: (data.results ?? []).map((entry) => entry.name),
+      total: data.count ?? 0,
+    };
+    pageIndexCache.set(pageKey, pageData);
+  }
+
+  const items = await resolvePokemonBatch(pageData.names, { signal });
+  const total = pageData.total || items.length;
 
   return {
     items,
-    total: data.count ?? items.length,
-    hasMore: offset + limit < (data.count ?? 0),
+    total,
+    hasMore: offset + limit < total,
   };
 };
 

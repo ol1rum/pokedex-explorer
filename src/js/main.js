@@ -8,6 +8,7 @@ import {
   fetchPokemonPage,
   fetchPokemonSpecies,
   fetchTypeRelations,
+  getCachedPokemons,
 } from './api.js';
 import { simulateBattle } from './battle.js';
 import { PAGE_SIZE, formatTypeLabel } from './constants.js';
@@ -1175,6 +1176,7 @@ const bindEvents = () => {
 };
 
 const bootstrap = () => {
+  rememberPokemons(getCachedPokemons());
   renderTypeFilters(elements.typeFilters, 'all');
   syncFilterControlsUi();
   bindEvents();
