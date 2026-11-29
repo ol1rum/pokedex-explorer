@@ -7,7 +7,9 @@ Aplicação web responsiva e acessível desenvolvida por **Murilo Marinho Dantas
 - **Catálogo paginado**: listagem progressiva com botão *Carregar mais Pokémon* e cache em memória (`Map`) para evitar requisições redundantes.
 - **Busca por nome ou número**: consulta direta à PokeAPI com normalização de entrada (aceita `#025`, `025`, `25` ou `pikachu`), cancelamento de requisições concorrentes (`AbortController`) e tratamento claro de erro 404.
 - **Filtro por tipo elemental**: 18 tipos traduzidos para português com consulta paginada ao endpoint `/type/{name}`.
-- **Modal nativo acessível (`<dialog>`)**: exibe arte oficial, tipos, categoria e descrição da espécie (`/pokemon-species/{id}`), altura, peso, experiência base, habilidades e estatísticas base com barras visuais. Suporta fechamento por botão, tecla `Esc` e *light dismiss* ao clicar fora.
+- **Construtor de Time (até 6 Pokémon) + Análise de Cobertura Defensiva**: monte e salve uma equipe no `localStorage` e analise automaticamente fraquezas (`2×`/`4×`), resistências, imunidades (`0×`) e média dos atributos base utilizando as relações reais de dano (`damage_relations`) da PokeAPI.
+- **Comparador Lado a Lado (2 Pokémon)**: selecione dois Pokémon do catálogo para comparar os 6 atributos base, pontuação total e vantagem elemental direta (STAB) em uma tabela semântica acessível.
+- **Modal nativo acessível (`<dialog>`) com descrições em português**: exibe arte oficial, tipos, categoria e descrição da espécie (`/pokemon-species/{id}`) traduzida automaticamente para PT-BR (via API pública MyMemory com cache em `Map` e `localStorage` e fallback seguro para inglês), além de altura, peso, habilidades e estatísticas base.
 - **Meus Favoritos**: persistência local em `localStorage` com contador no cabeçalho e visualização dedicada.
 - **Tema Claro/Escuro**: segue automaticamente a preferência do sistema operacional (`color-scheme: light dark` e `light-dark()`) e permite alternância manual sem *flash* de tema incorreto (FOUC).
 - **Feedback visual e resiliência**: barra de carregamento nativa (`<progress>`), *skeleton cards*, `aria-busy`, região `aria-live="polite"`, alertas de erro (`role="alert"`) com ação de tentar novamente e fallback de imagem.
@@ -23,27 +25,28 @@ Aplicação web responsiva e acessível desenvolvida por **Murilo Marinho Dantas
 │   ├── css/
 │   │   ├── tokens.css             # Variáveis de cor (WCAG AA), tipos e tema claro/escuro
 │   │   ├── base.css               # Reset, tipografia fluida, skip-link e :focus-visible
-│   │   ├── layout.css             # Header, painel de busca/filtros, Grid Layout e footer
-│   │   └── components.css         # Cards, badges, skeletons, alertas e modal <dialog>
+│   │   ├── layout.css             # Header responsivo, painel de busca/filtros, Grid e footer
+│   │   └── components.css         # Cards, badges, Time, Comparador, skeletons e modais <dialog>
 │   └── js/
 │       ├── constants.js           # Configurações da PokeAPI e traduções PT-BR
-│       ├── api.js                 # Cliente fetch + async/await, timeout, AbortController e cache
-│       ├── state.js               # Estado centralizado e favoritos no localStorage
+│       ├── api.js                 # Cliente fetch + async/await, cache, damage_relations e tradução
+│       ├── battle.js              # Cálculo de fraquezas do time, cobertura defensiva e matchup 1v1
+│       ├── state.js               # Estado centralizado e persistência (favoritos, time e comparador)
 │       ├── theme.js               # Alternância de tema sincronizada com <meta name="color-scheme">
-│       ├── ui.js                  # Renderização segura no DOM e acessibilidade do <dialog>
+│       ├── ui.js                  # Renderização segura no DOM e acessibilidade dos modais <dialog>
 │       └── main.js                # Controlador principal e delegação de eventos
 └── index.html                     # Estrutura HTML5 semântica
 ```
 
 ## Tecnologias Utilizadas
 
-- **HTML5 semântico**: `<header>`, `<nav>`, `<main>`, `<search>`, `<section>`, `<article>`, `<dialog>`, `<progress>`, `<footer>`.
+- **HTML5 semântico**: `<header>`, `<nav>`, `<main>`, `<search>`, `<section>`, `<article>`, `<dialog>`, `<table>`, `<progress>`, `<footer>`.
 - **CSS3 moderno**: Grid Layout, Flexbox, Custom Properties, `light-dark()`, `@starting-style`, `overscroll-behavior`, `@media (prefers-reduced-motion)` e `@media (forced-colors: active)`.
 - **JavaScript ES6+**: módulos nativos (`<script type="module">`), arrow functions, `async/await`, `fetch`, `AbortController`, `Promise.allSettled`, `Map`, `Set` e `localStorage`.
 
 ## Como Executar Localmente
 
-Como o projeto utiliza módulos ES6 nativos (`<script type="module">`), basta servir a pasta raiz com qualquer servidor HTTP estático:
+Como o projeto utiliza módulos ES6 nativos (`<script type="module">`), sirva a pasta raiz com qualquer servidor HTTP estático:
 
 ```bash
 # Usando Python 3
