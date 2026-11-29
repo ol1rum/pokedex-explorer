@@ -537,6 +537,9 @@ export const renderDialogDetails = (
     species = null,
     speciesLoading = false,
     speciesError = false,
+    evolutionChain = null,
+    evolutionLoading = false,
+    evolutionError = false,
   } = {},
 ) => {
   elements.dialogNumber.textContent = pokemon.formattedId;
@@ -682,6 +685,127 @@ export const renderDialogDetails = (
     abilitiesList,
   );
 
+  const evoSectionChildren = [
+    createEl('h3', { className: 'dialog-section__title', text: 'Cadeia Evolutiva' }),
+  ];
+
+  if (evolutionLoading) {
+    evoSectionChildren.push(
+      createEl(
+        'div',
+        { className: 'loading-bar' },
+        createEl('progress', {
+          className: 'loading-bar__progress',
+          attrs: { 'aria-label': 'Carregando cadeia evolutiva' },
+        }),
+        createEl('span', { className: 'loading-bar__label', text: 'Carregando evoluções...' }),
+      ),
+    );
+  } else if (evolutionError) {
+    evoSectionChildren.push(
+      createEl('p', {
+        className: 'dialog-flavor dialog-flavor--muted',
+        text: 'Cadeia evolutiva indisponível no momento na PokeAPI.',
+      }),
+    );
+  } else if (evolutionChain?.stages?.length) {
+    const stages = evolutionChain.stages;
+    const totalNodes = stages.reduce((acc, stage) => acc + stage.length, 0);
+
+    if (totalNodes <= 1) {
+      evoSectionChildren.push(
+        createEl('p', {
+          className: 'dialog-flavor dialog-flavor--muted',
+          text: 'Este Pokémon não possui evoluções.',
+        }),
+      );
+    } else {
+      const isLinear = stages.every((stage) => stage.length === 1);
+      const chainWrap = createEl('div', {
+        className: isLinear ? 'evo-chain evo-chain--linear' : 'evo-chain',
+      });
+
+      stages.forEach((stage, stageIndex) => {
+        if (stageIndex > 0) {
+          chainWrap.append(
+            createEl('span', {
+              className: 'evo-arrow evo-arrow--down',
+              attrs: { 'aria-hidden': 'true' },
+            }),
+          );
+        }
+
+        const stageList = createEl('ul', { className: 'evo-stage', attrs: { role: 'list' } });
+
+        for (const member of stage) {
+          const isCurrent = member.id === pokemon.id || member.name === pokemon.name;
+          const thumb = createEl('img', {
+            className: 'evo-node__img',
+            attrs: {
+              src: member.image,
+              alt: `${member.displayName} (${member.formattedId || 'evolução'})`,
+              width: 64,
+              height: 64,
+              loading: 'lazy',
+              decoding: 'async',
+            },
+          });
+
+          thumb.addEventListener('error', () => {
+            if (thumb.dataset.fallbackApplied) return;
+            thumb.dataset.fallbackApplied = 'true';
+            thumb.src = FALLBACK_IMAGE;
+          });
+
+          const nodeBtn = createEl(
+            'button',
+            {
+              className: 'evo-node',
+              attrs: {
+                type: 'button',
+                'aria-current': isCurrent ? 'true' : undefined,
+                'aria-label': isCurrent
+                  ? `${member.displayName} (Pokémon atual)`
+                  : `Ver detalhes da evolução ${member.displayName}`,
+              },
+              dataset: {
+                primaryType: pokemon.primaryType,
+                dialogAction: isCurrent ? undefined : 'open-pokemon',
+                pokemonId: member.id ?? member.name,
+              },
+            },
+            thumb,
+            member.formattedId
+              ? createEl('span', { className: 'evo-node__id', text: member.formattedId })
+              : null,
+            createEl('span', { className: 'evo-node__name', text: member.displayName }),
+            member.condition
+              ? createEl('span', { className: 'evo-node__cond', text: member.condition })
+              : null,
+          );
+
+          stageList.append(createEl('li', {}, nodeBtn));
+        }
+
+        chainWrap.append(stageList);
+      });
+
+      evoSectionChildren.push(
+        createEl('p', {
+          className: 'dialog-section__hint',
+          text: 'Clique em qualquer evolução para abrir seus detalhes completos.',
+        }),
+        chainWrap,
+      );
+    }
+  }
+
+  const evolutionSection = createEl(
+    'section',
+    { className: 'dialog-section' },
+    ...evoSectionChildren,
+  );
+
   const statsList = createEl('ul', {
     className: 'stats-list',
     attrs: { role: 'list' },
@@ -722,7 +846,13 @@ export const renderDialogDetails = (
     ),
   );
 
-  elements.dialogContent.replaceChildren(hero, metrics, abilitiesSection, statsSection);
+  elements.dialogContent.replaceChildren(
+    hero,
+    metrics,
+    evolutionSection,
+    abilitiesSection,
+    statsSection,
+  );
 };
 
 /* ==========================================================================

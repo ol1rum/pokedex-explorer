@@ -797,6 +797,114 @@
   text-transform: capitalize;
 }
 
+/* Cadeia evolutiva no modal de detalhes */
+.evo-chain {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+}
+
+@media (min-width: 36rem) {
+  .evo-chain--linear {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+}
+
+.evo-stage {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.75rem), 1fr));
+  gap: var(--space-2);
+  padding: 0;
+  list-style: none;
+  flex: 1 1 0;
+}
+
+.evo-chain--linear .evo-stage {
+  flex: 1 1 7.75rem;
+}
+
+.evo-arrow {
+  display: grid;
+  place-items: center;
+  color: var(--color-text-muted);
+  font-size: 1.1rem;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.evo-arrow--down::before {
+  content: '↓';
+}
+
+@media (min-width: 36rem) {
+  .evo-chain--linear .evo-arrow--down::before {
+    content: '→';
+  }
+}
+
+.evo-node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  inline-size: 100%;
+  padding: var(--space-3) var(--space-2);
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--color-border-subtle);
+  background-color: var(--color-bg-page);
+  text-align: center;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
+}
+
+.evo-node:hover:not([aria-current="true"]) {
+  border-color: var(--color-border);
+  background-color: var(--color-surface-subtle);
+}
+
+.evo-node[aria-current="true"] {
+  border-color: var(--card-accent, var(--color-brand));
+  background-color: var(--color-brand-soft);
+  box-shadow: inset 0 0 0 1px var(--card-accent, var(--color-brand));
+}
+
+.evo-node__img {
+  inline-size: 64px;
+  block-size: 64px;
+  object-fit: contain;
+}
+
+.evo-node__id {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+
+.evo-node__name {
+  font-size: 0.88rem;
+  font-weight: 800;
+  text-transform: capitalize;
+  color: var(--color-text);
+}
+
+.evo-node__cond {
+  padding: 0.14rem 0.5rem;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-surface-subtle);
+  color: var(--color-text-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.evo-node[aria-current="true"] .evo-node__cond {
+  background-color: var(--color-surface);
+  color: var(--color-text);
+}
+
 .stats-list {
   display: flex;
   flex-direction: column;

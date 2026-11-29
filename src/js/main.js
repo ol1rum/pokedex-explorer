@@ -1,8 +1,10 @@
 import {
   ApiError,
+  fetchEvolutionChain,
   fetchPokemonByIds,
   fetchPokemonByQuery,
   fetchPokemonByType,
+  fetchPokemonDetail,
   fetchPokemonPage,
   fetchPokemonSpecies,
   fetchTypeRelations,
@@ -108,7 +110,13 @@ let catalogAbortController = null;
 let speciesAbortController = null;
 let teamAbortController = null;
 let compareAbortController = null;
-let lastLoadedSpecies = { pokemonId: null, species: null, speciesError: false };
+let lastLoadedDetails = {
+  pokemonId: null,
+  species: null,
+  speciesError: false,
+  evolutionChain: null,
+  evolutionError: false,
+};
 
 const createFreshCatalogSignal = () => {
   catalogAbortController?.abort();
@@ -424,14 +432,17 @@ const refreshOpenPokemonDialog = () => {
   const pokemon = getPokemonFromState(appState.activeDialogPokemonId);
   if (!pokemon) return;
 
-  const sameSpecies = lastLoadedSpecies.pokemonId === pokemon.id;
+  const sameDetails = lastLoadedDetails.pokemonId === pokemon.id;
   renderDialogDetails(elements, pokemon, {
     isFav: isFavorite(pokemon.id),
     inTeam: isInTeam(pokemon.id),
     inCompare: isInCompare(pokemon.id),
-    species: sameSpecies ? lastLoadedSpecies.species : null,
-    speciesLoading: !sameSpecies,
-    speciesError: sameSpecies ? lastLoadedSpecies.speciesError : false,
+    species: sameDetails ? lastLoadedDetails.species : null,
+    speciesLoading: !sameDetails,
+    speciesError: sameDetails ? lastLoadedDetails.speciesError : false,
+    evolutionChain: sameDetails ? lastLoadedDetails.evolutionChain : null,
+    evolutionLoading: !sameDetails,
+    evolutionError: sameDetails ? lastLoadedDetails.evolutionError : false,
   });
 };
 
@@ -535,12 +546,12 @@ const handleToggleCompare = (pokemonId) => {
   }
 };
 
-const openPokemonModal = async (pokemonId) => {
-  let pokemon = getPokemonFromState(pokemonId);
+const openPokemonModal = async (pokemonIdentifier) => {
+  let pokemon = getPokemonFromState(pokemonIdentifier);
   if (!pokemon) {
     try {
-      const [resolved] = await resolvePokemonsByIds([Number(pokemonId)]);
-      pokemon = resolved;
+      pokemon = await fetchPokemonDetail(pokemonIdentifier);
+      rememberPokemons([pokemon]);
     } catch {
       return;
     }
@@ -552,24 +563,34 @@ const openPokemonModal = async (pokemonId) => {
   const { signal } = speciesAbortController;
 
   appState.activeDialogPokemonId = pokemon.id;
-  lastLoadedSpecies = { pokemonId: null, species: null, speciesError: false };
+  lastLoadedDetails = {
+    pokemonId: null,
+    species: null,
+    speciesError: false,
+    evolutionChain: null,
+    evolutionError: false,
+  };
 
   renderDialogDetails(elements, pokemon, {
     isFav: isFavorite(pokemon.id),
     inTeam: isInTeam(pokemon.id),
     inCompare: isInCompare(pokemon.id),
     speciesLoading: true,
+    evolutionLoading: true,
   });
 
   if (!elements.dialog.open) {
     elements.dialog.showModal();
+  } else {
+    elements.dialog.scrollTop = 0;
   }
 
-  try {
-    const species = await fetchPokemonSpecies(pokemon, { signal });
-    if (signal.aborted || appState.activeDialogPokemonId !== pokemon.id) return;
+  let species = null;
+  let speciesError = false;
 
-    lastLoadedSpecies = { pokemonId: pokemon.id, species, speciesError: false };
+  try {
+    species = await fetchPokemonSpecies(pokemon, { signal });
+    if (signal.aborted || appState.activeDialogPokemonId !== pokemon.id) return;
 
     renderDialogDetails(elements, pokemon, {
       isFav: isFavorite(pokemon.id),
@@ -577,11 +598,18 @@ const openPokemonModal = async (pokemonId) => {
       inCompare: isInCompare(pokemon.id),
       species,
       speciesLoading: false,
+      evolutionLoading: Boolean(species.evolutionChainUrl),
     });
   } catch (error) {
     if (error?.name === 'AbortError' || appState.activeDialogPokemonId !== pokemon.id) return;
-
-    lastLoadedSpecies = { pokemonId: pokemon.id, species: null, speciesError: true };
+    speciesError = true;
+    lastLoadedDetails = {
+      pokemonId: pokemon.id,
+      species: null,
+      speciesError: true,
+      evolutionChain: null,
+      evolutionError: true,
+    };
 
     renderDialogDetails(elements, pokemon, {
       isFav: isFavorite(pokemon.id),
@@ -589,6 +617,52 @@ const openPokemonModal = async (pokemonId) => {
       inCompare: isInCompare(pokemon.id),
       speciesLoading: false,
       speciesError: true,
+      evolutionLoading: false,
+      evolutionError: true,
+    });
+    return;
+  }
+
+  try {
+    const evolutionChain = await fetchEvolutionChain(species.evolutionChainUrl, { signal });
+    if (signal.aborted || appState.activeDialogPokemonId !== pokemon.id) return;
+
+    lastLoadedDetails = {
+      pokemonId: pokemon.id,
+      species,
+      speciesError,
+      evolutionChain,
+      evolutionError: false,
+    };
+
+    renderDialogDetails(elements, pokemon, {
+      isFav: isFavorite(pokemon.id),
+      inTeam: isInTeam(pokemon.id),
+      inCompare: isInCompare(pokemon.id),
+      species,
+      speciesLoading: false,
+      evolutionChain,
+      evolutionLoading: false,
+    });
+  } catch (error) {
+    if (error?.name === 'AbortError' || appState.activeDialogPokemonId !== pokemon.id) return;
+
+    lastLoadedDetails = {
+      pokemonId: pokemon.id,
+      species,
+      speciesError,
+      evolutionChain: null,
+      evolutionError: true,
+    };
+
+    renderDialogDetails(elements, pokemon, {
+      isFav: isFavorite(pokemon.id),
+      inTeam: isInTeam(pokemon.id),
+      inCompare: isInCompare(pokemon.id),
+      species,
+      speciesLoading: false,
+      evolutionLoading: false,
+      evolutionError: true,
     });
   }
 };
@@ -729,6 +803,8 @@ const bindEvents = () => {
       handleToggleTeam(pokemonId);
     } else if (dialogAction === 'compare') {
       handleToggleCompare(pokemonId);
+    } else if (dialogAction === 'open-pokemon') {
+      openPokemonModal(pokemonId);
     }
   });
 

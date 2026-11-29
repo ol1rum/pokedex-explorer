@@ -8,8 +8,28 @@ import {
 } from './constants.js';
 
 const TRANSLATION_API_URL = 'https://api.mymemory.translated.net/get';
-const TRANSLATION_CACHE_KEY = 'pokedex-explorer-species-ptbr-v1';
+const TRANSLATION_CACHE_KEY = 'pokedex-explorer-species-ptbr-v2';
 const TRANSLATION_TIMEOUT_MS = 4500;
+const OFFICIAL_ARTWORK_BASE =
+  'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork';
+
+const EVOLUTION_ITEM_LABELS = {
+  'fire-stone': 'Pedra do Fogo',
+  'water-stone': 'Pedra da Água',
+  'thunder-stone': 'Pedra do Trovão',
+  'leaf-stone': 'Pedra da Folha',
+  'moon-stone': 'Pedra da Lua',
+  'sun-stone': 'Pedra do Sol',
+  'shiny-stone': 'Pedra Brilhante',
+  'dusk-stone': 'Pedra do Crepúsculo',
+  'dawn-stone': 'Pedra da Alvorada',
+  'ice-stone': 'Pedra de Gelo',
+  'kings-rock': 'Pedra do Rei',
+  'metal-coat': 'Revestimento Metálico',
+  'dragon-scale': 'Escama de Dragão',
+  'up-grade': 'Upgrade',
+  'prism-scale': 'Escama Prisma',
+};
 
 export class ApiError extends Error {
   constructor(message, code = 'HTTP_ERROR', status = null) {
@@ -24,6 +44,7 @@ const pokemonCache = new Map();
 const typeIndexCache = new Map();
 const typeRelationsCache = new Map();
 const speciesCache = new Map();
+const evolutionChainCache = new Map();
 
 const loadPersistedTranslations = () => {
   try {
@@ -392,6 +413,7 @@ export const fetchPokemonSpecies = async (pokemon, { signal } = {}) => {
     flavorLang: selectedFlavor?.language?.name ?? 'en',
     genus: selectedGenus?.genus ?? '',
     genusLang: selectedGenus?.language?.name ?? 'en',
+    evolutionChainUrl: raw.evolution_chain?.url ?? null,
     autoTranslated: false,
   };
 
@@ -422,4 +444,93 @@ export const fetchPokemonSpecies = async (pokemon, { signal } = {}) => {
 
   speciesCache.set(pokemon.id, baseSpecies);
   return baseSpecies;
+};
+
+const extractSpeciesId = (url = '') => {
+  const match = String(url).match(/\/pokemon-species\/(\d+)\/?$/);
+  return match ? Number.parseInt(match[1], 10) : null;
+};
+
+const formatEvolutionCondition = (details = []) => {
+  const detail = details[0];
+  if (!detail) return '';
+
+  const parts = [];
+
+  if (detail.min_level) {
+    parts.push(`Nível ${detail.min_level}`);
+  } else if (detail.item?.name) {
+    parts.push(EVOLUTION_ITEM_LABELS[detail.item.name] ?? formatPokemonName(detail.item.name));
+  } else if (detail.trigger?.name === 'trade') {
+    if (detail.held_item?.name) {
+      const heldLabel =
+        EVOLUTION_ITEM_LABELS[detail.held_item.name] ?? formatPokemonName(detail.held_item.name);
+      parts.push(`Troca (${heldLabel})`);
+    } else {
+      parts.push('Troca');
+    }
+  } else if (detail.min_happiness) {
+    parts.push(`Amizade (${detail.min_happiness}+)`);
+  } else if (detail.min_affection) {
+    parts.push('Afeto');
+  } else if (detail.min_beauty) {
+    parts.push('Beleza');
+  } else if (detail.known_move?.name) {
+    parts.push(`Golpe: ${formatPokemonName(detail.known_move.name)}`);
+  } else if (detail.known_move_type?.name) {
+    parts.push('Golpe especial');
+  } else if (detail.location?.name) {
+    parts.push('Local especial');
+  }
+
+  if (detail.time_of_day === 'day') {
+    parts.push('de dia');
+  } else if (detail.time_of_day === 'night') {
+    parts.push('à noite');
+  }
+
+  return parts.length > 0 ? parts.join(' · ') : 'Evolução especial';
+};
+
+export const fetchEvolutionChain = async (evolutionChainUrl, { signal } = {}) => {
+  if (!evolutionChainUrl) {
+    return { stages: [] };
+  }
+
+  if (evolutionChainCache.has(evolutionChainUrl)) {
+    return evolutionChainCache.get(evolutionChainUrl);
+  }
+
+  const data = await fetchJson(evolutionChainUrl, { signal });
+  const stages = [];
+
+  const traverse = (node, depth) => {
+    if (!node?.species) return;
+    if (!stages[depth]) stages[depth] = [];
+
+    const id = extractSpeciesId(node.species.url);
+    const name = node.species.name;
+    const condition = depth === 0 ? '' : formatEvolutionCondition(node.evolution_details);
+
+    if (!stages[depth].some((item) => item.name === name)) {
+      stages[depth].push({
+        id,
+        name,
+        displayName: formatPokemonName(name),
+        formattedId: id ? `#${String(id).padStart(3, '0')}` : '',
+        image: id ? `${OFFICIAL_ARTWORK_BASE}/${id}.png` : FALLBACK_IMAGE,
+        condition,
+      });
+    }
+
+    for (const nextNode of node.evolves_to ?? []) {
+      traverse(nextNode, depth + 1);
+    }
+  };
+
+  traverse(data.chain, 0);
+
+  const result = { stages };
+  evolutionChainCache.set(evolutionChainUrl, result);
+  return result;
 };
