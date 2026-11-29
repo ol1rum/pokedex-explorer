@@ -9,6 +9,7 @@ import {
   fetchPokemonSpecies,
   fetchTypeRelations,
 } from './api.js';
+import { simulateBattle } from './battle.js';
 import { PAGE_SIZE, formatTypeLabel } from './constants.js';
 import {
   MAX_TEAM_SIZE,
@@ -27,6 +28,9 @@ import {
   isInTeam,
   rememberPokemons,
   setCatalogItems,
+  setComparePair,
+  setCompareSlot,
+  swapCompareSlots,
   toggleCompareMember,
   toggleFavorite,
   toggleTeamMember,
@@ -34,6 +38,7 @@ import {
 import { initTheme } from './theme.js';
 import {
   announcePolite,
+  appendBattleLogEntry,
   closeAccessibleDialog,
   hideEmptyState,
   hideErrorState,
@@ -50,6 +55,7 @@ import {
   showErrorState,
   syncCardActionStates,
   updateActiveTypeFilter,
+  updateBattleHpDisplay,
   updateCompareBar,
   updateHeaderCounters,
 } from './ui.js';
@@ -86,6 +92,9 @@ const elements = {
   emptyBackBtn: document.getElementById('empty-back'),
   grid: document.getElementById('pokemon-grid'),
   paginationBar: document.getElementById('pagination-bar'),
+  scrollSentinel: document.getElementById('scroll-sentinel'),
+  scrollLoading: document.getElementById('scroll-loading'),
+  catalogEndNote: document.getElementById('catalog-end-note'),
   loadMoreBtn: document.getElementById('load-more-btn'),
   loadMoreText: document.getElementById('load-more-text'),
   dialog: document.getElementById('pokemon-dialog'),
@@ -110,12 +119,30 @@ let catalogAbortController = null;
 let speciesAbortController = null;
 let teamAbortController = null;
 let compareAbortController = null;
+let infiniteScrollObserver = null;
+let battlePlaybackTimers = [];
+let activeBattleContext = { pokemonA: null, pokemonB: null, relationsMap: null };
 let lastLoadedDetails = {
   pokemonId: null,
   species: null,
   speciesError: false,
   evolutionChain: null,
   evolutionError: false,
+};
+
+const stopBattlePlayback = () => {
+  for (const timerId of battlePlaybackTimers) {
+    window.clearTimeout(timerId);
+  }
+  battlePlaybackTimers = [];
+};
+
+const rearmInfiniteScroll = () => {
+  if (!infiniteScrollObserver || !elements.scrollSentinel) return;
+  infiniteScrollObserver.unobserve(elements.scrollSentinel);
+  if (appState.hasMore && (appState.mode === 'all' || appState.mode === 'type')) {
+    infiniteScrollObserver.observe(elements.scrollSentinel);
+  }
 };
 
 const createFreshCatalogSignal = () => {
@@ -213,9 +240,12 @@ const handleCatalogError = (error, { isAppend = false, contextQuery = '' } = {})
 };
 
 const loadAllCatalog = async ({ append = false } = {}) => {
+  if (append && appState.isLoading) return;
+
   const signal = createFreshCatalogSignal();
   const nextOffset = append ? appState.offset : 0;
 
+  appState.isLoading = true;
   appState.mode = 'all';
   appState.activeType = 'all';
   appState.searchQuery = '';
@@ -224,6 +254,7 @@ const loadAllCatalog = async ({ append = false } = {}) => {
   syncFilterControlsUi();
   hideErrorState(elements);
   hideEmptyState(elements);
+  elements.catalogEndNote.hidden = true;
   setLoadingState(elements, { loading: true, append });
 
   if (!append) {
@@ -252,6 +283,7 @@ const loadAllCatalog = async ({ append = false } = {}) => {
     });
 
     elements.paginationBar.hidden = !hasMore;
+    elements.catalogEndNote.hidden = hasMore || appState.items.length === 0;
     updateSummaryCopy(
       'Catálogo de Pokémon',
       `Exibindo ${appState.items.length} de ${total} Pokémon`,
@@ -261,7 +293,9 @@ const loadAllCatalog = async ({ append = false } = {}) => {
     handleCatalogError(error, { isAppend: append });
   } finally {
     if (!signal.aborted) {
+      appState.isLoading = false;
       setLoadingState(elements, { loading: false, append });
+      rearmInfiniteScroll();
     }
   }
 };
@@ -273,10 +307,13 @@ const loadByType = async (type, { append = false } = {}) => {
     return;
   }
 
+  if (append && appState.isLoading) return;
+
   const signal = createFreshCatalogSignal();
   const nextOffset = append ? appState.offset : 0;
   const typeLabel = formatTypeLabel(type);
 
+  appState.isLoading = true;
   appState.mode = 'type';
   appState.activeType = type;
   appState.searchQuery = '';
@@ -286,6 +323,7 @@ const loadByType = async (type, { append = false } = {}) => {
   syncFilterControlsUi();
   hideErrorState(elements);
   hideEmptyState(elements);
+  elements.catalogEndNote.hidden = true;
   setLoadingState(elements, { loading: true, append });
 
   if (!append) {
@@ -314,6 +352,7 @@ const loadByType = async (type, { append = false } = {}) => {
     });
 
     elements.paginationBar.hidden = !hasMore;
+    elements.catalogEndNote.hidden = hasMore || appState.items.length === 0;
     updateSummaryCopy(
       `Pokémon do tipo ${typeLabel}`,
       `Exibindo ${appState.items.length} de ${total} Pokémon encontrados`,
@@ -323,7 +362,9 @@ const loadByType = async (type, { append = false } = {}) => {
     handleCatalogError(error, { isAppend: append });
   } finally {
     if (!signal.aborted) {
+      appState.isLoading = false;
       setLoadingState(elements, { loading: false, append });
+      rearmInfiniteScroll();
     }
   }
 };
@@ -337,6 +378,7 @@ const runSearch = async (rawQuery) => {
 
   const signal = createFreshCatalogSignal();
 
+  appState.isLoading = true;
   appState.mode = 'search';
   appState.activeType = 'all';
   appState.searchQuery = query;
@@ -346,6 +388,7 @@ const runSearch = async (rawQuery) => {
   syncFilterControlsUi();
   hideErrorState(elements);
   hideEmptyState(elements);
+  elements.catalogEndNote.hidden = true;
   setLoadingState(elements, { loading: true, append: false });
   renderSkeletons(elements.grid, 1);
   elements.paginationBar.hidden = true;
@@ -368,6 +411,7 @@ const runSearch = async (rawQuery) => {
     handleCatalogError(error, { isAppend: false, contextQuery: query });
   } finally {
     if (!signal.aborted) {
+      appState.isLoading = false;
       setLoadingState(elements, { loading: false, append: false });
     }
   }
@@ -387,8 +431,10 @@ const loadFavoritesView = async () => {
   syncFilterControlsUi();
   hideErrorState(elements);
   elements.paginationBar.hidden = true;
+  elements.catalogEndNote.hidden = true;
 
   if (favIds.length === 0) {
+    appState.isLoading = false;
     elements.grid.replaceChildren();
     setLoadingState(elements, { loading: false, append: false });
     showEmptyState(elements, {
@@ -399,6 +445,7 @@ const loadFavoritesView = async () => {
     return;
   }
 
+  appState.isLoading = true;
   hideEmptyState(elements);
   setLoadingState(elements, { loading: true, append: false });
   renderSkeletons(elements.grid, Math.min(favIds.length, 8));
@@ -422,6 +469,7 @@ const loadFavoritesView = async () => {
     handleCatalogError(error, { isAppend: false });
   } finally {
     if (!signal.aborted) {
+      appState.isLoading = false;
       setLoadingState(elements, { loading: false, append: false });
     }
   }
@@ -708,16 +756,130 @@ const openTeamModal = async ({ keepOpen = false } = {}) => {
   }
 };
 
+const buildOptionsCatalog = async ({ signal } = {}) => {
+  const favIds = getFavoriteIds();
+  const teamIds = getTeamIds();
+  const idsToEnsure = [...new Set([...favIds, ...teamIds])];
+
+  if (idsToEnsure.length > 0) {
+    try {
+      await resolvePokemonsByIds(idsToEnsure, { signal });
+    } catch (error) {
+      if (error?.name === 'AbortError') throw error;
+    }
+  }
+
+  const favorites = favIds.map((id) => getPokemonFromState(id)).filter(Boolean);
+  const team = teamIds.map((id) => getPokemonFromState(id)).filter(Boolean);
+  const catalog = [...appState.itemsById.values()].sort((a, b) => a.id - b.id);
+
+  return { favorites, team, catalog };
+};
+
+const syncAllGridCompareStates = (previousIds, nextIds) => {
+  const affected = new Set([...previousIds, ...nextIds]);
+  for (const id of affected) {
+    syncCardActionStates(elements.grid, id, { inCompare: isInCompare(id) });
+  }
+  syncFilterControlsUi();
+  syncCompareBanner();
+};
+
+const playBattleSimulation = () => {
+  const { pokemonA, pokemonB, relationsMap } = activeBattleContext;
+  if (!pokemonA || !pokemonB || !relationsMap) return;
+
+  stopBattlePlayback();
+
+  const result = simulateBattle(pokemonA, pokemonB, relationsMap);
+  const simBtn = document.getElementById('battle-simulate-btn');
+  const winnerBanner = document.getElementById('battle-winner-banner');
+  const logList = document.getElementById('battle-log-list');
+  const cardA = document.getElementById('battle-hp-card-a');
+  const cardB = document.getElementById('battle-hp-card-b');
+
+  if (!logList || !winnerBanner) return;
+
+  logList.replaceChildren();
+  logList.hidden = false;
+  winnerBanner.hidden = true;
+  cardA?.classList.remove('battle-hp-card--winner');
+  cardB?.classList.remove('battle-hp-card--winner');
+
+  updateBattleHpDisplay('a', result.maxHpA, result.maxHpA);
+  updateBattleHpDisplay('b', result.maxHpB, result.maxHpB);
+
+  const finishBattleUi = () => {
+    const turnWord = result.turnsCount === 1 ? 'turno' : 'turnos';
+    const summary = `🏆 ${result.winnerPokemon.displayName} venceu a batalha em ${result.turnsCount} ${turnWord}!`;
+    winnerBanner.textContent = summary;
+    winnerBanner.hidden = false;
+
+    if (result.winner === 'A') {
+      cardA?.classList.add('battle-hp-card--winner');
+    } else {
+      cardB?.classList.add('battle-hp-card--winner');
+    }
+
+    if (simBtn) {
+      simBtn.disabled = false;
+      simBtn.textContent = 'Simular Novamente';
+    }
+
+    announcePolite(elements.liveStatus, summary);
+  };
+
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduceMotion) {
+    for (const event of result.events) {
+      appendBattleLogEntry(event);
+    }
+    updateBattleHpDisplay('a', result.finalHpA, result.maxHpA);
+    updateBattleHpDisplay('b', result.finalHpB, result.maxHpB);
+    finishBattleUi();
+    return;
+  }
+
+  if (simBtn) {
+    simBtn.disabled = true;
+    simBtn.textContent = 'Simulando...';
+  }
+
+  const stepDelayMs = 420;
+  result.events.forEach((event, idx) => {
+    const timerId = window.setTimeout(() => {
+      updateBattleHpDisplay('a', event.hpAAfter, result.maxHpA);
+      updateBattleHpDisplay('b', event.hpBAfter, result.maxHpB);
+      appendBattleLogEntry(event);
+
+      if (idx === result.events.length - 1) {
+        finishBattleUi();
+      }
+    }, (idx + 1) * stepDelayMs);
+
+    battlePlaybackTimers.push(timerId);
+  });
+};
+
 const openCompareModal = async ({ keepOpen = false } = {}) => {
+  stopBattlePlayback();
   compareAbortController?.abort();
   compareAbortController = new AbortController();
   const { signal } = compareAbortController;
 
+  activeBattleContext = { pokemonA: null, pokemonB: null, relationsMap: null };
+
   const compareIds = getCompareIds();
   const initialCached = compareIds.map((id) => getPokemonFromState(id)).filter(Boolean);
+  const initialOptions = {
+    favorites: getFavoriteIds().map((id) => getPokemonFromState(id)).filter(Boolean),
+    team: getTeamIds().map((id) => getPokemonFromState(id)).filter(Boolean),
+    catalog: [...appState.itemsById.values()].sort((a, b) => a.id - b.id),
+  };
 
   renderCompareModal(elements, {
     comparePokemons: initialCached,
+    optionsCatalog: initialOptions,
     loading: compareIds.length > 0,
   });
 
@@ -725,31 +887,52 @@ const openCompareModal = async ({ keepOpen = false } = {}) => {
     elements.compareDialog.showModal();
   }
 
-  if (compareIds.length === 0) return;
-
   try {
-    const comparePokemons = await resolvePokemonsByIds(compareIds, { signal });
+    const [comparePokemons, optionsCatalog] = await Promise.all([
+      compareIds.length > 0 ? resolvePokemonsByIds(compareIds, { signal }) : Promise.resolve([]),
+      buildOptionsCatalog({ signal }),
+    ]);
     if (signal.aborted) return;
 
     updateCompareBar(elements, comparePokemons);
 
     if (comparePokemons.length < 2) {
-      renderCompareModal(elements, { comparePokemons, loading: false });
+      renderCompareModal(elements, {
+        comparePokemons,
+        optionsCatalog,
+        loading: false,
+      });
       return;
     }
 
-    renderCompareModal(elements, { comparePokemons, loading: true });
+    renderCompareModal(elements, {
+      comparePokemons,
+      optionsCatalog,
+      loading: true,
+    });
 
     const types = comparePokemons.flatMap((pokemon) => pokemon.types);
     const relationsMap = await fetchTypeRelations(types, { signal });
     if (signal.aborted) return;
 
-    renderCompareModal(elements, { comparePokemons, relationsMap, loading: false });
+    activeBattleContext = {
+      pokemonA: comparePokemons[0],
+      pokemonB: comparePokemons[1],
+      relationsMap,
+    };
+
+    renderCompareModal(elements, {
+      comparePokemons,
+      optionsCatalog,
+      relationsMap,
+      loading: false,
+    });
   } catch (error) {
     if (error?.name === 'AbortError') return;
     const fallbackPokemons = compareIds.map((id) => getPokemonFromState(id)).filter(Boolean);
     renderCompareModal(elements, {
       comparePokemons: fallbackPokemons,
+      optionsCatalog: initialOptions,
       loading: false,
       error: error?.message || 'Falha ao consultar relações de tipos na PokeAPI.',
     });
@@ -785,6 +968,7 @@ const bindEvents = () => {
   });
 
   elements.compareDialog.addEventListener('close', () => {
+    stopBattlePlayback();
     compareAbortController?.abort();
   });
 
@@ -859,9 +1043,39 @@ const bindEvents = () => {
     const btn = event.target.closest('[data-compare-action]');
     if (!btn) return;
     const { compareAction, pokemonId } = btn.dataset;
+
     if (compareAction === 'remove' && pokemonId) {
       handleToggleCompare(pokemonId);
+    } else if (compareAction === 'swap') {
+      const previousIds = getCompareIds();
+      const nextIds = swapCompareSlots();
+      syncAllGridCompareStates(previousIds, nextIds);
+      openCompareModal({ keepOpen: true });
+    } else if (compareAction === 'use-favorites') {
+      const favIds = getFavoriteIds();
+      if (favIds.length >= 2) {
+        const previousIds = getCompareIds();
+        const nextIds = setComparePair(favIds[0], favIds[1]);
+        syncAllGridCompareStates(previousIds, nextIds);
+        openCompareModal({ keepOpen: true });
+      }
+    } else if (compareAction === 'simulate') {
+      playBattleSimulation();
     }
+  });
+
+  elements.compareDialogContent.addEventListener('change', (event) => {
+    const select = event.target.closest('select[data-compare-slot]');
+    if (!select) return;
+
+    const slotIndex = Number(select.dataset.compareSlot);
+    const chosenId = Number(select.value);
+    if (!Number.isInteger(chosenId) || chosenId <= 0) return;
+
+    const previousIds = getCompareIds();
+    const nextIds = setCompareSlot(slotIndex, chosenId);
+    syncAllGridCompareStates(previousIds, nextIds);
+    openCompareModal({ keepOpen: true });
   });
 
   elements.searchForm.addEventListener('submit', (event) => {
@@ -937,13 +1151,27 @@ const bindEvents = () => {
     }
   });
 
-  elements.loadMoreBtn.addEventListener('click', () => {
+  const triggerLoadMore = () => {
+    if (!appState.hasMore || appState.isLoading) return;
     if (appState.mode === 'type') {
       loadByType(appState.activeType, { append: true });
     } else if (appState.mode === 'all') {
       loadAllCatalog({ append: true });
     }
-  });
+  };
+
+  elements.loadMoreBtn.addEventListener('click', triggerLoadMore);
+
+  if ('IntersectionObserver' in window && elements.scrollSentinel) {
+    infiniteScrollObserver = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          triggerLoadMore();
+        }
+      },
+      { rootMargin: '320px 0px' },
+    );
+  }
 };
 
 const bootstrap = () => {

@@ -40,6 +40,7 @@ export const appState = {
   offset: 0,
   total: 0,
   hasMore: false,
+  isLoading: false,
   items: [],
   itemsById: new Map(),
   favorites: new Set(loadIdArrayFromStorage(FAVORITES_STORAGE_KEY)),
@@ -150,4 +151,39 @@ export const toggleCompareMember = (id) => {
 export const clearCompare = () => {
   appState.compare = [];
   saveIdArrayToStorage(COMPARE_STORAGE_KEY, appState.compare);
+};
+
+export const setCompareSlot = (slotIndex, pokemonId) => {
+  const numericId = Number(pokemonId);
+  if (!Number.isInteger(numericId) || numericId <= 0) return [...appState.compare];
+
+  const next = [...appState.compare];
+  const otherSlot = slotIndex === 0 ? 1 : 0;
+
+  // Se o Pokémon escolhido já estiver no outro slot, troca as posições
+  if (next[otherSlot] === numericId && next[slotIndex]) {
+    const temp = next[slotIndex];
+    next[slotIndex] = numericId;
+    next[otherSlot] = temp;
+  } else {
+    next[slotIndex] = numericId;
+  }
+
+  appState.compare = next.filter((id) => Number.isInteger(id) && id > 0).slice(0, MAX_COMPARE_SIZE);
+  saveIdArrayToStorage(COMPARE_STORAGE_KEY, appState.compare);
+  return [...appState.compare];
+};
+
+export const swapCompareSlots = () => {
+  if (appState.compare.length < 2) return [...appState.compare];
+  appState.compare = [appState.compare[1], appState.compare[0]];
+  saveIdArrayToStorage(COMPARE_STORAGE_KEY, appState.compare);
+  return [...appState.compare];
+};
+
+export const setComparePair = (idA, idB) => {
+  const pair = [Number(idA), Number(idB)].filter((id) => Number.isInteger(id) && id > 0);
+  appState.compare = [...new Set(pair)].slice(0, MAX_COMPARE_SIZE);
+  saveIdArrayToStorage(COMPARE_STORAGE_KEY, appState.compare);
+  return [...appState.compare];
 };

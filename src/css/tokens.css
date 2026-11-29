@@ -30,6 +30,8 @@
   --warn-bg-light: #fef3c7;
   --warn-border-light: #b45309;
   --warn-text-light: #78350f;
+  --fighter-a-light: #c61a27;
+  --fighter-b-light: #1d4ed8;
   --skeleton-base-light: #e4e8f0;
   --skeleton-shine-light: #f3f5f9;
   --shadow-card-light: 0 2px 8px rgb(19 23 34 / 0.06), 0 1px 2px rgb(19 23 34 / 0.04);
@@ -62,6 +64,8 @@
   --warn-bg-dark: #33240d;
   --warn-border-dark: #fbbf24;
   --warn-text-dark: #fde68a;
+  --fighter-a-dark: #ff6b74;
+  --fighter-b-dark: #60a5fa;
   --skeleton-base-dark: #222b3e;
   --skeleton-shine-dark: #2d3850;
   --shadow-card-dark: 0 2px 10px rgb(0 0 0 / 0.35);
@@ -94,6 +98,8 @@
   --color-warn-bg: var(--warn-bg-light);
   --color-warn-border: var(--warn-border-light);
   --color-warn-text: var(--warn-text-light);
+  --color-fighter-a: var(--fighter-a-light);
+  --color-fighter-b: var(--fighter-b-light);
   --color-skeleton-base: var(--skeleton-base-light);
   --color-skeleton-shine: var(--skeleton-shine-light);
   --shadow-card: var(--shadow-card-light);
@@ -127,6 +133,8 @@
     --color-warn-bg: var(--warn-bg-dark);
     --color-warn-border: var(--warn-border-dark);
     --color-warn-text: var(--warn-text-dark);
+    --color-fighter-a: var(--fighter-a-dark);
+    --color-fighter-b: var(--fighter-b-dark);
     --color-skeleton-base: var(--skeleton-base-dark);
     --color-skeleton-shine: var(--skeleton-shine-dark);
     --shadow-card: var(--shadow-card-dark);
@@ -161,6 +169,8 @@
     --color-warn-bg: light-dark(var(--warn-bg-light), var(--warn-bg-dark));
     --color-warn-border: light-dark(var(--warn-border-light), var(--warn-border-dark));
     --color-warn-text: light-dark(var(--warn-text-light), var(--warn-text-dark));
+    --color-fighter-a: light-dark(var(--fighter-a-light), var(--fighter-a-dark));
+    --color-fighter-b: light-dark(var(--fighter-b-light), var(--fighter-b-dark));
     --color-skeleton-base: light-dark(var(--skeleton-base-light), var(--skeleton-base-dark));
     --color-skeleton-shine: light-dark(var(--skeleton-shine-light), var(--skeleton-shine-dark));
     --color-scrollbar-track: light-dark(var(--scrollbar-track-light), var(--scrollbar-track-dark));

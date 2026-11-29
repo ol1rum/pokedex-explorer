@@ -223,11 +223,17 @@
 
         <ul id="pokemon-grid" class="pokemon-grid" role="list" aria-busy="false"></ul>
 
-        <div id="pagination-bar" class="pagination-bar" hidden>
-          <button type="button" id="load-more-btn" class="btn btn--primary btn--large">
+        <div id="pagination-bar" class="infinite-scroll-area" hidden>
+          <div id="scroll-sentinel" class="scroll-sentinel" aria-hidden="true"></div>
+          <div id="scroll-loading" class="loading-bar loading-bar--inline" hidden>
+            <progress class="loading-bar__progress" aria-label="Carregando mais Pokémon automaticamente"></progress>
+            <span class="loading-bar__label">Carregando mais Pokémon...</span>
+          </div>
+          <button type="button" id="load-more-btn" class="btn btn--ghost btn--small">
             <span id="load-more-text">Carregar mais Pokémon</span>
           </button>
         </div>
+        <p id="catalog-end-note" class="catalog-end-note" hidden>Você chegou ao final desta listagem.</p>
       </section>
     </div>
   </main>
@@ -282,17 +288,17 @@
     </div>
   </dialog>
 
-  <!-- Modal do Comparador Lado a Lado (2 Pokémon) -->
+  <!-- Modal do Comparador & Simulador de Batalha 1v1 -->
   <dialog id="compare-dialog" class="app-dialog app-dialog--wide compare-dialog" closedby="any" aria-labelledby="compare-dialog-title">
     <div class="dialog-shell">
       <div class="dialog-header">
         <div class="dialog-header__meta">
-          <span id="compare-dialog-subtitle" class="pokemon-number">Análise lado a lado</span>
-          <h2 id="compare-dialog-title" class="dialog-title">Comparador de Pokémon</h2>
+          <span id="compare-dialog-subtitle" class="pokemon-number">Comparador &amp; Simulador 1v1</span>
+          <h2 id="compare-dialog-title" class="dialog-title">Simulador de Batalha</h2>
         </div>
         <div class="dialog-header__actions">
-          <button type="button" id="compare-clear-btn" class="btn btn--secondary btn--small" aria-label="Limpar seleção do comparador" hidden>Limpar</button>
-          <button type="button" id="compare-close-btn" class="btn btn--ghost icon-btn" aria-label="Fechar comparador">
+          <button type="button" id="compare-clear-btn" class="btn btn--secondary btn--small" aria-label="Limpar seleção do simulador" hidden>Limpar</button>
+          <button type="button" id="compare-close-btn" class="btn btn--ghost icon-btn" aria-label="Fechar simulador de batalha">
             <svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M18 6 6 18"/>
               <path d="m6 6 12 12"/>

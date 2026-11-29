@@ -4,11 +4,11 @@ Aplicação web responsiva e acessível desenvolvida por **Murilo Marinho Dantas
 
 ## Funcionalidades
 
-- **Catálogo paginado**: listagem progressiva com botão *Carregar mais Pokémon* e cache em memória (`Map`) para evitar requisições redundantes.
+- **Catálogo com carregamento automático (Scroll Infinito)**: listagem progressiva automática ao rolar até o final da página (`IntersectionObserver`), com botão de apoio acessível e cache em memória (`Map`) para evitar requisições redundantes.
 - **Busca por nome ou número**: consulta direta à PokeAPI com normalização de entrada (aceita `#025`, `025`, `25` ou `pikachu`), cancelamento de requisições concorrentes (`AbortController`) e tratamento claro de erro 404.
 - **Filtro por tipo elemental**: 18 tipos traduzidos para português com consulta paginada ao endpoint `/type/{name}`.
 - **Construtor de Time (até 6 Pokémon) + Análise de Cobertura Defensiva**: monte e salve uma equipe no `localStorage` e analise automaticamente fraquezas (`2×`/`4×`), resistências, imunidades (`0×`) e média dos atributos base utilizando as relações reais de dano (`damage_relations`) da PokeAPI.
-- **Comparador Lado a Lado (2 Pokémon)**: selecione dois Pokémon do catálogo para comparar os 6 atributos base, pontuação total e vantagem elemental direta (STAB) em uma tabela semântica acessível.
+- **Comparador & Simulador de Batalha 1v1**: escolha lutadores a partir dos **Pokémon favoritados**, do **Meu Time** ou do catálogo, visualize a **barra de probabilidade estimada de vitória em linha** (ex.: `82% / 18%`), simule o combate turno a turno com barras de HP e log em português, e compare os 6 atributos base + vantagem elemental (STAB) em uma tabela semântica acessível.
 - **Modal nativo acessível (`<dialog>`) com descrições em português e cadeia evolutiva**: exibe arte oficial, tipos, categoria e descrição da espécie (`/pokemon-species/{id}`) traduzida automaticamente para PT-BR (via API pública MyMemory com cache em `Map` e `localStorage` e fallback seguro para inglês), cadeia evolutiva clicável (`/evolution-chain/{id}` com condições de nível, pedra ou troca), altura, peso, habilidades e estatísticas base.
 - **Meus Favoritos**: persistência local em `localStorage` com contador no cabeçalho e visualização dedicada.
 - **Tema Claro/Escuro**: segue automaticamente a preferência do sistema operacional (`color-scheme: light dark` e `light-dark()`) e permite alternância manual sem *flash* de tema incorreto (FOUC).
