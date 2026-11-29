@@ -10,3 +10,7 @@ desktop.ini
 
 # Dependências locais (caso usadas para ferramentas auxiliares)
 node_modules/
+
+# Docs
+docs/
+*.pdf
