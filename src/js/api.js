@@ -7,6 +7,10 @@ import {
   formatPokemonName,
 } from './constants.js';
 
+const TRANSLATION_API_URL = 'https://api.mymemory.translated.net/get';
+const TRANSLATION_CACHE_KEY = 'pokedex-explorer-species-ptbr-v1';
+const TRANSLATION_TIMEOUT_MS = 4500;
+
 export class ApiError extends Error {
   constructor(message, code = 'HTTP_ERROR', status = null) {
     super(message);
@@ -18,7 +22,34 @@ export class ApiError extends Error {
 
 const pokemonCache = new Map();
 const typeIndexCache = new Map();
+const typeRelationsCache = new Map();
 const speciesCache = new Map();
+
+const loadPersistedTranslations = () => {
+  try {
+    const raw = localStorage.getItem(TRANSLATION_CACHE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+};
+
+const persistedTranslations = loadPersistedTranslations();
+
+const savePersistedTranslation = (pokemonId, speciesData) => {
+  try {
+    persistedTranslations[String(pokemonId)] = speciesData;
+    const keys = Object.keys(persistedTranslations);
+    if (keys.length > 200) {
+      delete persistedTranslations[keys[0]];
+    }
+    localStorage.setItem(TRANSLATION_CACHE_KEY, JSON.stringify(persistedTranslations));
+  } catch {
+    // Segue com cache apenas em memória caso localStorage esteja indisponível.
+  }
+};
 
 const fetchJson = async (url, { signal, timeoutMs = REQUEST_TIMEOUT_MS } = {}) => {
   const controller = new AbortController();
@@ -133,6 +164,75 @@ const normalizeQuery = (rawQuery) => {
   return cleaned;
 };
 
+const normalizeTypeRelations = (damageRelations = {}) => ({
+  doubleDamageFrom: (damageRelations.double_damage_from ?? []).map((item) => item.name),
+  halfDamageFrom: (damageRelations.half_damage_from ?? []).map((item) => item.name),
+  noDamageFrom: (damageRelations.no_damage_from ?? []).map((item) => item.name),
+  doubleDamageTo: (damageRelations.double_damage_to ?? []).map((item) => item.name),
+  halfDamageTo: (damageRelations.half_damage_to ?? []).map((item) => item.name),
+  noDamageTo: (damageRelations.no_damage_to ?? []).map((item) => item.name),
+});
+
+const fetchTypeResource = async (type, { signal } = {}) => {
+  if (typeIndexCache.has(type) && typeRelationsCache.has(type)) {
+    return {
+      entries: typeIndexCache.get(type),
+      relations: typeRelationsCache.get(type),
+    };
+  }
+
+  const data = await fetchJson(`${API_BASE_URL}/type/${encodeURIComponent(type)}`, { signal });
+  const entries = (data.pokemon ?? []).map((item) => item.pokemon.name);
+  const relations = normalizeTypeRelations(data.damage_relations);
+
+  typeIndexCache.set(type, entries);
+  typeRelationsCache.set(type, relations);
+
+  return { entries, relations };
+};
+
+export const fetchTypeRelations = async (types, { signal } = {}) => {
+  const uniqueTypes = [...new Set(types.filter(Boolean))];
+  const relationsMap = new Map();
+
+  const missing = uniqueTypes.filter((type) => {
+    if (typeRelationsCache.has(type)) {
+      relationsMap.set(type, typeRelationsCache.get(type));
+      return false;
+    }
+    return true;
+  });
+
+  if (missing.length > 0) {
+    const settled = await Promise.allSettled(
+      missing.map(async (type) => {
+        const { relations } = await fetchTypeResource(type, { signal });
+        return [type, relations];
+      }),
+    );
+
+    if (signal?.aborted) {
+      throw new DOMException('Requisição cancelada.', 'AbortError');
+    }
+
+    let firstError = null;
+    for (const result of settled) {
+      if (result.status === 'fulfilled') {
+        const [type, relations] = result.value;
+        relationsMap.set(type, relations);
+      } else if (!firstError) {
+        firstError = result.reason;
+      }
+    }
+
+    if (relationsMap.size === 0 && firstError) {
+      throw firstError;
+    }
+  }
+
+  return relationsMap;
+};
+
 export const fetchPokemonDetail = async (identifier, { signal } = {}) => {
   const key = normalizeQuery(identifier);
   if (!key) {
@@ -201,14 +301,7 @@ export const fetchPokemonByQuery = async (rawQuery, { signal } = {}) => {
 };
 
 export const fetchPokemonByType = async (type, { limit = PAGE_SIZE, offset = 0, signal } = {}) => {
-  let entries = typeIndexCache.get(type);
-
-  if (!entries) {
-    const data = await fetchJson(`${API_BASE_URL}/type/${encodeURIComponent(type)}`, { signal });
-    entries = (data.pokemon ?? []).map((item) => item.pokemon.name);
-    typeIndexCache.set(type, entries);
-  }
-
+  const { entries } = await fetchTypeResource(type, { signal });
   const slice = entries.slice(offset, offset + limit);
   const items = slice.length > 0 ? await resolvePokemonBatch(slice, { signal }) : [];
 
@@ -238,9 +331,44 @@ const cleanFlavorText = (text = '') =>
     .replace(/\s{2,}/g, ' ')
     .trim();
 
+const decodeHtmlEntities = (text = '') => {
+  const textarea = document.createElement('textarea');
+  textarea.innerHTML = text;
+  return textarea.value;
+};
+
+const translateEnToPtBr = async (text, { signal } = {}) => {
+  if (!text) return null;
+
+  try {
+    const url = `${TRANSLATION_API_URL}?q=${encodeURIComponent(text)}&langpair=en|pt-BR`;
+    const data = await fetchJson(url, { signal, timeoutMs: TRANSLATION_TIMEOUT_MS });
+
+    if (Number(data?.responseStatus) !== 200) return null;
+    const translated = data?.responseData?.translatedText;
+    if (!translated || typeof translated !== 'string') return null;
+
+    const cleaned = cleanFlavorText(decodeHtmlEntities(translated));
+    if (!cleaned || /MYMEMORY WARNING|QUERY LENGTH LIMIT/i.test(cleaned)) {
+      return null;
+    }
+
+    return cleaned;
+  } catch (error) {
+    if (error?.name === 'AbortError') throw error;
+    return null;
+  }
+};
+
 export const fetchPokemonSpecies = async (pokemon, { signal } = {}) => {
   if (speciesCache.has(pokemon.id)) {
     return speciesCache.get(pokemon.id);
+  }
+
+  const persisted = persistedTranslations[String(pokemon.id)];
+  if (persisted?.flavorText) {
+    speciesCache.set(pokemon.id, persisted);
+    return persisted;
   }
 
   const raw = await fetchJson(pokemon.speciesUrl, { signal });
@@ -259,13 +387,39 @@ export const fetchPokemonSpecies = async (pokemon, { signal } = {}) => {
   const enGenus = genera.find((entry) => entry.language?.name === 'en');
   const selectedGenus = ptGenus ?? enGenus;
 
-  const species = {
+  const baseSpecies = {
     flavorText: selectedFlavor ? cleanFlavorText(selectedFlavor.flavor_text) : '',
     flavorLang: selectedFlavor?.language?.name ?? 'en',
     genus: selectedGenus?.genus ?? '',
     genusLang: selectedGenus?.language?.name ?? 'en',
+    autoTranslated: false,
   };
 
-  speciesCache.set(pokemon.id, species);
-  return species;
+  if (baseSpecies.flavorLang === 'en' && (baseSpecies.flavorText || baseSpecies.genus)) {
+    const [translatedFlavor, translatedGenus] = await Promise.all([
+      baseSpecies.flavorText ? translateEnToPtBr(baseSpecies.flavorText, { signal }) : null,
+      baseSpecies.genus && baseSpecies.genusLang === 'en'
+        ? translateEnToPtBr(baseSpecies.genus, { signal })
+        : null,
+    ]);
+
+    if (translatedFlavor) {
+      baseSpecies.flavorText = translatedFlavor;
+      baseSpecies.flavorLang = 'pt-BR';
+      baseSpecies.autoTranslated = true;
+    }
+
+    if (translatedGenus) {
+      baseSpecies.genus = translatedGenus;
+      baseSpecies.genusLang = 'pt-BR';
+      baseSpecies.autoTranslated = true;
+    }
+
+    if (baseSpecies.autoTranslated) {
+      savePersistedTranslation(pokemon.id, baseSpecies);
+    }
+  }
+
+  speciesCache.set(pokemon.id, baseSpecies);
+  return baseSpecies;
 };

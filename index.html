@@ -14,8 +14,8 @@
       // Storage indisponível: segue preferência do sistema operacional.
     }
   </script>
-  <meta name="description" content="PokéDex Explorer: aplicação web responsiva e acessível para explorar Pokémon, filtrar por tipo elemental, consultar estatísticas base e salvar favoritos usando a PokeAPI.">
-  <title>PokéDex Explorer | Catálogo Interativo de Pokémon</title>
+  <meta name="description" content="PokéDex Explorer: aplicação web responsiva e acessível para explorar Pokémon, montar times com análise de fraquezas, comparar atributos lado a lado e consultar descrições em português via PokeAPI.">
+  <title>PokéDex Explorer | Catálogo, Construtor de Time e Comparador</title>
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
   <link rel="preconnect" href="https://pokeapi.co" crossorigin>
   <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
@@ -40,21 +40,49 @@
         </svg>
         <span class="brand__text">
           <span class="brand__title">PokéDex Explorer</span>
-          <span class="brand__subtitle">Catálogo PokeAPI</span>
+          <span class="brand__subtitle">Catálogo, Time &amp; Comparador</span>
         </span>
       </a>
 
       <nav class="header-actions" aria-label="Ações principais">
         <button
           type="button"
+          id="team-open-btn"
+          class="btn btn--ghost header-tool-btn"
+        >
+          <svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/>
+          </svg>
+          <span class="header-tool-btn__label">Time</span>
+          <span id="team-count" class="badge-count">0/6</span>
+        </button>
+
+        <button
+          type="button"
+          id="compare-open-btn"
+          class="btn btn--ghost header-tool-btn"
+        >
+          <svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/>
+            <path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/>
+            <path d="M7 21h10"/>
+            <path d="M12 3v18"/>
+            <path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/>
+          </svg>
+          <span class="header-tool-btn__label">Comparar</span>
+          <span id="compare-count" class="badge-count">0/2</span>
+        </button>
+
+        <button
+          type="button"
           id="favorites-toggle"
-          class="btn btn--ghost header-fav-btn"
+          class="btn btn--ghost header-tool-btn header-fav-btn"
           aria-pressed="false"
         >
           <svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
           </svg>
-          <span>Favoritos</span>
+          <span class="header-tool-btn__label">Favoritos</span>
           <span id="favorites-count" class="badge-count">0</span>
         </button>
 
@@ -92,9 +120,9 @@
     <section class="hero">
       <div class="container hero__inner">
         <div class="hero__copy">
-          <h1 id="conteudo-principal" class="hero__title" tabindex="-1">Explore o universo Pokémon</h1>
+          <h1 id="conteudo-principal" class="hero__title" tabindex="-1">Explore, monte seu time e compare Pokémon</h1>
           <p class="hero__description">
-            Busque por nome ou número da Pokédex, filtre por tipo elemental, salve seus favoritos e inspecione estatísticas detalhadas em tempo real via PokeAPI.
+            Pesquise por nome ou número, filtre por tipo elemental, monte uma equipe de até 6 Pokémon com análise automática de fraquezas e compare atributos lado a lado usando dados em tempo real da PokeAPI.
           </p>
         </div>
       </div>
@@ -133,6 +161,17 @@
           <ul id="type-filters" class="type-filters" role="list" aria-labelledby="type-filter-heading"></ul>
         </div>
       </search>
+
+      <div id="compare-bar" class="compare-bar" hidden>
+        <div class="compare-bar__info">
+          <span class="compare-bar__badge">Comparador</span>
+          <p id="compare-bar-text" class="compare-bar__text"></p>
+        </div>
+        <div class="compare-bar__actions">
+          <button type="button" id="compare-bar-open" class="btn btn--primary">Comparar agora</button>
+          <button type="button" id="compare-bar-clear" class="btn btn--secondary">Limpar</button>
+        </div>
+      </div>
 
       <section class="catalog-section">
         <div class="catalog-header">
@@ -193,7 +232,8 @@
     </div>
   </main>
 
-  <dialog id="pokemon-dialog" class="pokemon-dialog" closedby="any" aria-labelledby="dialog-title">
+  <!-- Modal de Detalhes do Pokémon -->
+  <dialog id="pokemon-dialog" class="app-dialog pokemon-dialog" closedby="any" aria-labelledby="dialog-title">
     <div class="dialog-shell">
       <div class="dialog-header">
         <div class="dialog-header__meta">
@@ -219,14 +259,62 @@
     </div>
   </dialog>
 
+  <!-- Modal do Construtor de Time (até 6 Pokémon) -->
+  <dialog id="team-dialog" class="app-dialog app-dialog--wide team-dialog" closedby="any" aria-labelledby="team-dialog-title">
+    <div class="dialog-shell">
+      <div class="dialog-header">
+        <div class="dialog-header__meta">
+          <span id="team-dialog-subtitle" class="pokemon-number">0 de 6 slots preenchidos</span>
+          <h2 id="team-dialog-title" class="dialog-title">Meu Time Pokémon</h2>
+        </div>
+        <div class="dialog-header__actions">
+          <button type="button" id="team-clear-btn" class="btn btn--secondary btn--small" aria-label="Limpar todos os Pokémon do time" hidden>Limpar</button>
+          <button type="button" id="team-close-btn" class="btn btn--ghost icon-btn" aria-label="Fechar construtor de time">
+            <svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 6 6 18"/>
+              <path d="m6 6 12 12"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="team-dialog-content" class="dialog-body"></div>
+    </div>
+  </dialog>
+
+  <!-- Modal do Comparador Lado a Lado (2 Pokémon) -->
+  <dialog id="compare-dialog" class="app-dialog app-dialog--wide compare-dialog" closedby="any" aria-labelledby="compare-dialog-title">
+    <div class="dialog-shell">
+      <div class="dialog-header">
+        <div class="dialog-header__meta">
+          <span id="compare-dialog-subtitle" class="pokemon-number">Análise lado a lado</span>
+          <h2 id="compare-dialog-title" class="dialog-title">Comparador de Pokémon</h2>
+        </div>
+        <div class="dialog-header__actions">
+          <button type="button" id="compare-clear-btn" class="btn btn--secondary btn--small" aria-label="Limpar seleção do comparador" hidden>Limpar</button>
+          <button type="button" id="compare-close-btn" class="btn btn--ghost icon-btn" aria-label="Fechar comparador">
+            <svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 6 6 18"/>
+              <path d="m6 6 12 12"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="compare-dialog-content" class="dialog-body"></div>
+    </div>
+  </dialog>
+
   <footer class="site-footer">
     <div class="container site-footer__inner">
       <p class="site-footer__credit">
         Desenvolvido por <strong>Murilo Marinho Dantas</strong> — Avaliação Prática de Desenvolvimento Front-End (UNIFAN).
       </p>
       <p class="site-footer__api">
-        Dados e ilustrações fornecidos pela API pública
-        <a href="https://pokeapi.co/" target="_blank" rel="noopener noreferrer">PokeAPI</a>.
+        Dados fornecidos pela
+        <a href="https://pokeapi.co/" target="_blank" rel="noopener noreferrer">PokeAPI</a>
+        e tradução auxiliar via
+        <a href="https://mymemory.translated.net/" target="_blank" rel="noopener noreferrer">MyMemory</a>.
       </p>
     </div>
   </footer>

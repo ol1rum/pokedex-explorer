@@ -4,6 +4,12 @@ import {
   POKEMON_TYPES,
   formatTypeLabel,
 } from './constants.js';
+import {
+  analyzeTeamCoverage,
+  calculateHeadToHeadMatchup,
+  formatMultiplier,
+} from './battle.js';
+import { MAX_COMPARE_SIZE, MAX_TEAM_SIZE } from './state.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -38,11 +44,11 @@ const createEl = (tag, options = {}, ...children) => {
   return element;
 };
 
-const createHeartSvg = () => {
+const createSvgIcon = (paths, size = 18) => {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('width', '20');
-  svg.setAttribute('height', '20');
+  svg.setAttribute('width', String(size));
+  svg.setAttribute('height', String(size));
   svg.setAttribute('fill', 'none');
   svg.setAttribute('stroke', 'currentColor');
   svg.setAttribute('stroke-width', '2');
@@ -50,14 +56,37 @@ const createHeartSvg = () => {
   svg.setAttribute('stroke-linejoin', 'round');
   svg.setAttribute('aria-hidden', 'true');
 
-  const path = document.createElementNS(SVG_NS, 'path');
-  path.setAttribute(
-    'd',
-    'M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z',
-  );
-  svg.append(path);
+  for (const d of paths) {
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', d);
+    svg.append(path);
+  }
+
   return svg;
 };
+
+const createHeartSvg = () =>
+  createSvgIcon(
+    [
+      'M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z',
+    ],
+    20,
+  );
+
+const createShieldSvg = () =>
+  createSvgIcon(['M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z'], 16);
+
+const createScaleSvg = () =>
+  createSvgIcon(
+    [
+      'm16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z',
+      'm2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z',
+      'M7 21h10',
+      'M12 3v18',
+      'M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2',
+    ],
+    16,
+  );
 
 const createTypeBadgeList = (types) => {
   const list = createEl('ul', {
@@ -77,10 +106,10 @@ const createTypeBadgeList = (types) => {
   return list;
 };
 
-const createPokemonImage = (pokemon, { size, priority = 'default', lazy = false } = {}) => {
+const createPokemonImage = (pokemon, { size, className = '', priority = 'default', lazy = false } = {}) => {
   const typesDescription = pokemon.types.map(formatTypeLabel).join(' e ');
   const img = createEl('img', {
-    className: size === 164 ? 'pokemon-card__image' : '',
+    className,
     attrs: {
       src: pokemon.image,
       alt: `${pokemon.displayName}, Pokémon número ${pokemon.formattedId}, tipo ${typesDescription}`,
@@ -171,7 +200,7 @@ export const renderSkeletons = (grid, count = 8) => {
   grid.replaceChildren(fragment);
 };
 
-const createPokemonCard = (pokemon, { isFav, index }) => {
+const createPokemonCard = (pokemon, { isFav, inTeam, inCompare, index }) => {
   const favBtn = createEl(
     'button',
     {
@@ -191,6 +220,7 @@ const createPokemonCard = (pokemon, { isFav, index }) => {
 
   const img = createPokemonImage(pokemon, {
     size: 164,
+    className: 'pokemon-card__image',
     priority: index < 2 ? 'high' : 'default',
     lazy: index >= 6,
   });
@@ -218,6 +248,44 @@ const createPokemonCard = (pokemon, { isFav, index }) => {
     ),
   );
 
+  const teamBtn = createEl(
+    'button',
+    {
+      className: 'card-action-btn',
+      attrs: {
+        type: 'button',
+        'aria-pressed': String(inTeam),
+      },
+      dataset: {
+        action: 'team',
+        pokemonId: pokemon.id,
+      },
+    },
+    createShieldSvg(),
+    createEl('span', { className: 'card-action-btn__text', text: inTeam ? 'No time' : 'Time' }),
+    createEl('span', { className: 'visually-hidden', text: ` — ${pokemon.displayName}` }),
+  );
+
+  const compareBtn = createEl(
+    'button',
+    {
+      className: 'card-action-btn',
+      attrs: {
+        type: 'button',
+        'aria-pressed': String(inCompare),
+      },
+      dataset: {
+        action: 'compare',
+        pokemonId: pokemon.id,
+      },
+    },
+    createScaleSvg(),
+    createEl('span', { className: 'card-action-btn__text', text: 'Comparar' }),
+    createEl('span', { className: 'visually-hidden', text: ` — ${pokemon.displayName}` }),
+  );
+
+  const actionsBar = createEl('div', { className: 'pokemon-card__actions' }, teamBtn, compareBtn);
+
   const article = createEl(
     'article',
     {
@@ -229,6 +297,7 @@ const createPokemonCard = (pokemon, { isFav, index }) => {
     },
     favBtn,
     trigger,
+    actionsBar,
   );
 
   return createEl('li', { className: 'pokemon-grid__item' }, article);
@@ -237,7 +306,13 @@ const createPokemonCard = (pokemon, { isFav, index }) => {
 export const renderPokemonGrid = (
   grid,
   items,
-  { append = false, isFavoriteFn = () => false, startIndex = 0 } = {},
+  {
+    append = false,
+    isFavoriteFn = () => false,
+    isInTeamFn = () => false,
+    isInCompareFn = () => false,
+    startIndex = 0,
+  } = {},
 ) => {
   const fragment = document.createDocumentFragment();
 
@@ -245,6 +320,8 @@ export const renderPokemonGrid = (
     fragment.append(
       createPokemonCard(pokemon, {
         isFav: isFavoriteFn(pokemon.id),
+        inTeam: isInTeamFn(pokemon.id),
+        inCompare: isInCompareFn(pokemon.id),
         index: startIndex + idx,
       }),
     );
@@ -259,12 +336,32 @@ export const renderPokemonGrid = (
   }
 };
 
-export const syncCardFavoriteState = (grid, pokemonId, isFav) => {
-  const favBtn = grid.querySelector(
-    `.pokemon-card__fav-btn[data-pokemon-id="${CSS.escape(String(pokemonId))}"]`,
-  );
-  if (favBtn) {
-    favBtn.setAttribute('aria-pressed', String(isFav));
+export const syncCardActionStates = (grid, pokemonId, { isFav, inTeam, inCompare } = {}) => {
+  const escapedId = CSS.escape(String(pokemonId));
+
+  if (isFav !== undefined) {
+    const favBtn = grid.querySelector(`.pokemon-card__fav-btn[data-pokemon-id="${escapedId}"]`);
+    favBtn?.setAttribute('aria-pressed', String(isFav));
+  }
+
+  if (inTeam !== undefined) {
+    const teamBtn = grid.querySelector(
+      `.card-action-btn[data-action="team"][data-pokemon-id="${escapedId}"]`,
+    );
+    if (teamBtn) {
+      teamBtn.setAttribute('aria-pressed', String(inTeam));
+      const labelEl = teamBtn.querySelector('.card-action-btn__text');
+      if (labelEl) labelEl.textContent = inTeam ? 'No time' : 'Time';
+    }
+  }
+
+  if (inCompare !== undefined) {
+    const compareBtn = grid.querySelector(
+      `.card-action-btn[data-action="compare"][data-pokemon-id="${escapedId}"]`,
+    );
+    if (compareBtn) {
+      compareBtn.setAttribute('aria-pressed', String(inCompare));
+    }
   }
 };
 
@@ -313,9 +410,35 @@ export const hideEmptyState = (elements) => {
   elements.emptyState.hidden = true;
 };
 
-export const updateFavoritesHeader = (elements, { count, isActive }) => {
-  elements.favoritesCount.textContent = String(count);
-  elements.favoritesToggle.setAttribute('aria-pressed', String(isActive));
+export const updateHeaderCounters = (
+  elements,
+  { favoritesCount, isFavoritesActive, teamCount, compareCount },
+) => {
+  elements.favoritesCount.textContent = String(favoritesCount);
+  elements.favoritesToggle.setAttribute('aria-pressed', String(isFavoritesActive));
+
+  elements.teamCount.textContent = `${teamCount}/${MAX_TEAM_SIZE}`;
+  elements.teamOpenBtn.classList.toggle('header-tool-btn--active', teamCount > 0);
+
+  elements.compareCount.textContent = `${compareCount}/${MAX_COMPARE_SIZE}`;
+  elements.compareOpenBtn.classList.toggle('header-tool-btn--active', compareCount === MAX_COMPARE_SIZE);
+};
+
+export const updateCompareBar = (elements, comparePokemons) => {
+  if (!comparePokemons.length) {
+    elements.compareBar.hidden = true;
+    return;
+  }
+
+  elements.compareBar.hidden = false;
+
+  if (comparePokemons.length === 1) {
+    elements.compareBarText.textContent = `${comparePokemons[0].displayName} selecionado — escolha mais 1 Pokémon para comparar lado a lado.`;
+    elements.compareBarOpenBtn.hidden = true;
+  } else {
+    elements.compareBarText.textContent = `${comparePokemons[0].displayName} vs ${comparePokemons[1].displayName} prontos para análise.`;
+    elements.compareBarOpenBtn.hidden = false;
+  }
 };
 
 export const announcePolite = (liveEl, message) => {
@@ -327,7 +450,7 @@ export const announcePolite = (liveEl, message) => {
 };
 
 /* ==========================================================================
-   Modal Nativo <dialog> — Fallbacks para closedby e animação de saída top-layer
+   Modais Nativos <dialog> — Fallbacks para closedby e animação de saída top-layer
    ========================================================================== */
 
 let supportsDisplayTransition;
@@ -351,7 +474,7 @@ const canTransitionDisplay = () => {
 const supportsTopLayerExit = () =>
   Boolean(window.CSS?.supports?.('overlay', 'auto')) && canTransitionDisplay();
 
-export const closePokemonDialog = async (dialog) => {
+export const closeAccessibleDialog = async (dialog) => {
   if (!dialog.open) return;
 
   if (!supportsTopLayerExit()) {
@@ -375,12 +498,12 @@ export const closePokemonDialog = async (dialog) => {
 
 export const initDialogAccessibility = (dialog, closeBtn) => {
   closeBtn.addEventListener('click', () => {
-    closePokemonDialog(dialog);
+    closeAccessibleDialog(dialog);
   });
 
   dialog.addEventListener('cancel', (event) => {
     event.preventDefault();
-    closePokemonDialog(dialog);
+    closeAccessibleDialog(dialog);
   });
 
   if (!('closedBy' in HTMLDialogElement.prototype)) {
@@ -394,16 +517,27 @@ export const initDialogAccessibility = (dialog, closeBtn) => {
         event.clientX <= rect.left + rect.width;
 
       if (!clickedInside) {
-        closePokemonDialog(dialog);
+        closeAccessibleDialog(dialog);
       }
     });
   }
 };
 
+/* ==========================================================================
+   1. Modal de Detalhes do Pokémon (com Tradução Automática PT-BR)
+   ========================================================================== */
+
 export const renderDialogDetails = (
   elements,
   pokemon,
-  { isFav, species = null, speciesLoading = false, speciesError = false } = {},
+  {
+    isFav,
+    inTeam = false,
+    inCompare = false,
+    species = null,
+    speciesLoading = false,
+    speciesError = false,
+  } = {},
 ) => {
   elements.dialogNumber.textContent = pokemon.formattedId;
   elements.dialogTitle.textContent = pokemon.displayName;
@@ -420,7 +554,32 @@ export const renderDialogDetails = (
     createPokemonImage(pokemon, { size: 180 }),
   );
 
-  const overviewChildren = [createTypeBadgeList(pokemon.types)];
+  const quickActions = createEl(
+    'div',
+    { className: 'dialog-quick-actions' },
+    createEl(
+      'button',
+      {
+        className: 'btn btn--secondary btn--small card-action-btn',
+        attrs: { type: 'button', 'aria-pressed': String(inTeam) },
+        dataset: { dialogAction: 'team', pokemonId: pokemon.id },
+      },
+      createShieldSvg(),
+      createEl('span', { text: inTeam ? 'Remover do time' : 'Adicionar ao time' }),
+    ),
+    createEl(
+      'button',
+      {
+        className: 'btn btn--secondary btn--small card-action-btn',
+        attrs: { type: 'button', 'aria-pressed': String(inCompare) },
+        dataset: { dialogAction: 'compare', pokemonId: pokemon.id },
+      },
+      createScaleSvg(),
+      createEl('span', { text: inCompare ? 'Remover da comparação' : 'Selecionar para comparar' }),
+    ),
+  );
+
+  const overviewChildren = [createTypeBadgeList(pokemon.types), quickActions];
 
   if (speciesLoading) {
     overviewChildren.push(
@@ -429,9 +588,9 @@ export const renderDialogDetails = (
         { className: 'loading-bar' },
         createEl('progress', {
           className: 'loading-bar__progress',
-          attrs: { 'aria-label': 'Carregando descrição da espécie' },
+          attrs: { 'aria-label': 'Carregando e traduzindo descrição da espécie' },
         }),
-        createEl('span', { className: 'loading-bar__label', text: 'Carregando descrição...' }),
+        createEl('span', { className: 'loading-bar__label', text: 'Carregando descrição em português...' }),
       ),
     );
   } else if (species) {
@@ -451,6 +610,15 @@ export const renderDialogDetails = (
           className: 'dialog-flavor',
           text: species.flavorText,
           attrs: { lang: species.flavorLang !== 'pt-BR' ? species.flavorLang : undefined },
+        }),
+      );
+    }
+
+    if (species.autoTranslated) {
+      overviewChildren.push(
+        createEl('p', {
+          className: 'translation-note',
+          text: 'Descrição traduzida automaticamente para português (em cache local).',
         }),
       );
     }
@@ -555,4 +723,578 @@ export const renderDialogDetails = (
   );
 
   elements.dialogContent.replaceChildren(hero, metrics, abilitiesSection, statsSection);
+};
+
+/* ==========================================================================
+   2. Modal do Construtor de Time (6 slots + Análise de Cobertura Defensiva)
+   ========================================================================== */
+
+export const renderTeamModal = (
+  elements,
+  { teamPokemons = [], relationsMap = null, loading = false, error = null } = {},
+) => {
+  const count = teamPokemons.length;
+  elements.teamDialogSubtitle.textContent = `${count} de ${MAX_TEAM_SIZE} slots preenchidos`;
+  elements.teamClearBtn.hidden = count === 0;
+
+  if (loading && count === 0) {
+    elements.teamDialogContent.replaceChildren(
+      createEl(
+        'div',
+        { className: 'loading-bar' },
+        createEl('progress', {
+          className: 'loading-bar__progress',
+          attrs: { 'aria-label': 'Carregando Pokémon do time' },
+        }),
+        createEl('span', { className: 'loading-bar__label', text: 'Carregando membros do seu time...' }),
+      ),
+    );
+    return;
+  }
+
+  const slotsList = createEl('ul', { className: 'team-slots', attrs: { role: 'list' } });
+
+  for (let index = 0; index < MAX_TEAM_SIZE; index += 1) {
+    const pokemon = teamPokemons[index];
+
+    if (!pokemon) {
+      slotsList.append(
+        createEl(
+          'li',
+          { className: 'team-slot team-slot--empty' },
+          createEl('span', { text: `Slot ${index + 1} — Vazio` }),
+          createEl('span', { text: 'Use o botão "Time" nos cards' }),
+        ),
+      );
+      continue;
+    }
+
+    const slotItem = createEl(
+      'li',
+      {
+        className: 'team-slot',
+        dataset: { primaryType: pokemon.primaryType },
+      },
+      createEl(
+        'div',
+        { className: 'team-slot__top' },
+        createPokemonImage(pokemon, { size: 56, className: 'team-slot__thumb' }),
+        createEl(
+          'div',
+          { className: 'team-slot__info' },
+          createEl('span', { className: 'pokemon-number', text: pokemon.formattedId }),
+          createEl('span', { className: 'team-slot__name', text: pokemon.displayName }),
+          createTypeBadgeList(pokemon.types),
+        ),
+      ),
+      createEl(
+        'div',
+        { className: 'team-slot__actions' },
+        createEl('button', {
+          className: 'btn btn--ghost btn--small',
+          text: 'Detalhes',
+          attrs: { type: 'button', 'aria-label': `Ver detalhes de ${pokemon.displayName}` },
+          dataset: { teamAction: 'details', pokemonId: pokemon.id },
+        }),
+        createEl('button', {
+          className: 'btn btn--secondary btn--small',
+          text: 'Remover',
+          attrs: { type: 'button', 'aria-label': `Remover ${pokemon.displayName} do time` },
+          dataset: { teamAction: 'remove', pokemonId: pokemon.id },
+        }),
+      ),
+    );
+
+    slotsList.append(slotItem);
+  }
+
+  const slotsSection = createEl(
+    'section',
+    { className: 'dialog-section' },
+    createEl('h3', { className: 'dialog-section__title', text: 'Equipe Atual (máx. 6)' }),
+    slotsList,
+  );
+
+  const sections = [slotsSection];
+
+  if (count === 0) {
+    sections.push(
+      createEl(
+        'div',
+        { className: 'state-card state-card--empty' },
+        createEl(
+          'div',
+          { className: 'state-card__body' },
+          createEl('h3', { className: 'state-card__title', text: 'Monte sua equipe para analisar fraquezas' }),
+          createEl('p', {
+            className: 'state-card__message',
+            text: 'Adicione de 1 a 6 Pokémon clicando em "Time" nos cards do catálogo. Calculamos automaticamente fraquezas (2×/4×), resistências, imunidades e a média de atributos da equipe com dados reais da PokeAPI.',
+          }),
+        ),
+      ),
+    );
+    elements.teamDialogContent.replaceChildren(...sections);
+    return;
+  }
+
+  if (loading) {
+    sections.push(
+      createEl(
+        'div',
+        { className: 'loading-bar' },
+        createEl('progress', {
+          className: 'loading-bar__progress',
+          attrs: { 'aria-label': 'Calculando relações de tipos via PokeAPI' },
+        }),
+        createEl('span', {
+          className: 'loading-bar__label',
+          text: 'Calculando fraquezas e resistências via PokeAPI...',
+        }),
+      ),
+    );
+    elements.teamDialogContent.replaceChildren(...sections);
+    return;
+  }
+
+  if (error) {
+    sections.push(
+      createEl(
+        'div',
+        { className: 'state-card state-card--error', attrs: { role: 'alert' } },
+        createEl(
+          'div',
+          { className: 'state-card__body' },
+          createEl('h3', { className: 'state-card__title', text: 'Erro ao analisar cobertura do time' }),
+          createEl('p', { className: 'state-card__message', text: error }),
+          createEl(
+            'div',
+            { className: 'state-card__actions' },
+            createEl('button', {
+              className: 'btn btn--primary btn--small',
+              text: 'Tentar novamente',
+              attrs: { type: 'button' },
+              dataset: { teamAction: 'retry' },
+            }),
+          ),
+        ),
+      ),
+    );
+    elements.teamDialogContent.replaceChildren(...sections);
+    return;
+  }
+
+  if (relationsMap) {
+    const analysis = analyzeTeamCoverage(teamPokemons, relationsMap);
+
+    const vulnList = createEl('ul', { className: 'coverage-list', attrs: { role: 'list' } });
+    if (analysis.vulnerabilities.length === 0) {
+      vulnList.append(
+        createEl('li', {
+          className: 'coverage-item',
+          text: 'Nenhuma fraqueza crítica descoberta até o momento.',
+        }),
+      );
+    } else {
+      for (const item of analysis.vulnerabilities.slice(0, 6)) {
+        const quadNote = item.quadWeakCount > 0 ? ` (${item.quadWeakCount}× leva 4×)` : '';
+        const plural = item.weakCount === 1 ? '1 fraco' : `${item.weakCount} fracos`;
+        vulnList.append(
+          createEl(
+            'li',
+            { className: 'coverage-item' },
+            createEl('span', { className: 'type-badge', text: item.label, dataset: { type: item.type } }),
+            createEl('span', { className: 'coverage-item__detail', text: `▲ ${plural}${quadNote}` }),
+          ),
+        );
+      }
+    }
+
+    const strengthList = createEl('ul', { className: 'coverage-list', attrs: { role: 'list' } });
+    if (analysis.strengths.length === 0) {
+      strengthList.append(
+        createEl('li', {
+          className: 'coverage-item',
+          text: 'Adicione mais tipos variados para ampliar resistências.',
+        }),
+      );
+    } else {
+      for (const item of analysis.strengths.slice(0, 6)) {
+        const parts = [];
+        if (item.immuneCount > 0) {
+          parts.push(item.immuneCount === 1 ? '1 imune (0×)' : `${item.immuneCount} imunes (0×)`);
+        }
+        if (item.resistCount > 0) {
+          parts.push(item.resistCount === 1 ? '1 resiste' : `${item.resistCount} resistem`);
+        }
+        strengthList.append(
+          createEl(
+            'li',
+            { className: 'coverage-item' },
+            createEl('span', { className: 'type-badge', text: item.label, dataset: { type: item.type } }),
+            createEl('span', { className: 'coverage-item__detail', text: `▼ ${parts.join(' · ')}` }),
+          ),
+        );
+      }
+    }
+
+    const coverageSection = createEl(
+      'section',
+      { className: 'dialog-section' },
+      createEl('h3', { className: 'dialog-section__title', text: 'Análise de Cobertura Defensiva' }),
+      createEl('p', {
+        className: 'dialog-section__hint',
+        text: 'Calculada em tempo real a partir das relações oficiais de dano (/type) da PokeAPI.',
+      }),
+      createEl(
+        'div',
+        { className: 'coverage-grid' },
+        createEl(
+          'div',
+          { className: 'coverage-box coverage-box--warn' },
+          createEl('h4', {
+            className: 'coverage-box__title',
+            text: analysis.hasUncoveredWeaknesses
+              ? 'Fraquezas em aberto (atenção)'
+              : 'Principais fraquezas do time',
+          }),
+          vulnList,
+        ),
+        createEl(
+          'div',
+          { className: 'coverage-box coverage-box--good' },
+          createEl('h4', {
+            className: 'coverage-box__title',
+            text: 'Melhores defesas (resistências e imunidades)',
+          }),
+          strengthList,
+        ),
+      ),
+    );
+
+    const avgStatsList = createEl('ul', { className: 'stats-list', attrs: { role: 'list' } });
+    for (const stat of analysis.averageStats) {
+      avgStatsList.append(
+        createEl(
+          'li',
+          { className: 'stat-row' },
+          createEl('span', { className: 'stat-row__name', text: stat.label }),
+          createEl('span', { className: 'stat-row__value', text: String(stat.value) }),
+          createEl('progress', {
+            className: 'stat-row__bar',
+            attrs: {
+              value: stat.value,
+              max: MAX_BASE_STAT,
+              'aria-label': `Média de ${stat.label}: ${stat.value} de ${MAX_BASE_STAT}`,
+            },
+          }),
+        ),
+      );
+    }
+
+    const statsSection = createEl(
+      'section',
+      { className: 'dialog-section' },
+      createEl('h3', { className: 'dialog-section__title', text: 'Média dos Atributos Base da Equipe' }),
+      avgStatsList,
+      createEl(
+        'div',
+        { className: 'stat-total' },
+        createEl('span', { text: 'Média total da equipe' }),
+        createEl('span', { text: `${analysis.averageTotal} pts` }),
+      ),
+    );
+
+    sections.push(coverageSection, statsSection);
+  }
+
+  elements.teamDialogContent.replaceChildren(...sections);
+};
+
+/* ==========================================================================
+   3. Modal do Comparador Lado a Lado (2 Pokémon + Matchup Elemental)
+   ========================================================================== */
+
+const createMatchupChip = (entry) => {
+  let modifierClass = '';
+  let symbol = '●';
+
+  if (entry.multiplier === 0) {
+    modifierClass = 'matchup-chip--immune';
+    symbol = '✕';
+  } else if (entry.multiplier >= 2) {
+    modifierClass = 'matchup-chip--super';
+    symbol = '▲';
+  } else if (entry.multiplier < 1) {
+    modifierClass = 'matchup-chip--resist';
+    symbol = '▼';
+  }
+
+  return createEl(
+    'li',
+    { className: `matchup-chip ${modifierClass}`.trim() },
+    createEl('span', { className: 'type-badge', text: entry.label, dataset: { type: entry.type } }),
+    createEl('span', {
+      text: `${symbol} ${formatMultiplier(entry.multiplier)} (${entry.description})`,
+    }),
+  );
+};
+
+export const renderCompareModal = (
+  elements,
+  { comparePokemons = [], relationsMap = null, loading = false, error = null } = {},
+) => {
+  const count = comparePokemons.length;
+  elements.compareClearBtn.hidden = count === 0;
+  elements.compareDialogSubtitle.textContent =
+    count === 2
+      ? `${comparePokemons[0].displayName} vs ${comparePokemons[1].displayName}`
+      : `${count} de ${MAX_COMPARE_SIZE} selecionados`;
+
+  if (loading && count < 2) {
+    elements.compareDialogContent.replaceChildren(
+      createEl(
+        'div',
+        { className: 'loading-bar' },
+        createEl('progress', {
+          className: 'loading-bar__progress',
+          attrs: { 'aria-label': 'Carregando Pokémon selecionados para comparação' },
+        }),
+        createEl('span', { className: 'loading-bar__label', text: 'Carregando seleção...' }),
+      ),
+    );
+    return;
+  }
+
+  if (count < 2) {
+    const selectedMsg =
+      count === 1
+        ? `${comparePokemons[0].displayName} (${comparePokemons[0].formattedId}) já está selecionado. Feche esta janela e clique em "Comparar" em mais 1 Pokémon para iniciar o duelo de atributos.`
+        : 'Clique no botão "Comparar" em 2 cards do catálogo para comparar os 6 atributos base, o total de stats e a vantagem elemental entre eles.';
+
+    elements.compareDialogContent.replaceChildren(
+      createEl(
+        'div',
+        { className: 'state-card state-card--empty' },
+        createEl(
+          'div',
+          { className: 'state-card__body' },
+          createEl('h3', {
+            className: 'state-card__title',
+            text: count === 1 ? 'Falta escolher 1 Pokémon' : 'Selecione 2 Pokémon para comparar',
+          }),
+          createEl('p', { className: 'state-card__message', text: selectedMsg }),
+        ),
+      ),
+    );
+    return;
+  }
+
+  const [pokemonA, pokemonB] = comparePokemons;
+
+  const fightersGrid = createEl(
+    'div',
+    { className: 'compare-fighters' },
+    ...[pokemonA, pokemonB].map((pokemon) =>
+      createEl(
+        'article',
+        {
+          className: 'compare-fighter-card',
+          dataset: { primaryType: pokemon.primaryType },
+        },
+        createEl(
+          'div',
+          { className: 'compare-fighter-card__top' },
+          createPokemonImage(pokemon, { size: 84, className: 'compare-fighter-card__img' }),
+          createEl(
+            'div',
+            { className: 'compare-fighter-card__meta' },
+            createEl('span', { className: 'pokemon-number', text: pokemon.formattedId }),
+            createEl('h3', { className: 'compare-fighter-card__name', text: pokemon.displayName }),
+            createTypeBadgeList(pokemon.types),
+          ),
+        ),
+        createEl(
+          'div',
+          { className: 'compare-fighter-card__specs' },
+          createEl('span', { text: `Altura: ${pokemon.heightMeters}` }),
+          createEl('span', { text: `Peso: ${pokemon.weightKg}` }),
+          createEl('span', { text: `Exp. Base: ${pokemon.baseExperience}` }),
+        ),
+        createEl('button', {
+          className: 'btn btn--ghost btn--small',
+          text: 'Remover da comparação',
+          attrs: { type: 'button', 'aria-label': `Remover ${pokemon.displayName} da comparação` },
+          dataset: { compareAction: 'remove', pokemonId: pokemon.id },
+        }),
+      ),
+    ),
+  );
+
+  const sections = [fightersGrid];
+
+  if (loading) {
+    sections.push(
+      createEl(
+        'div',
+        { className: 'loading-bar' },
+        createEl('progress', {
+          className: 'loading-bar__progress',
+          attrs: { 'aria-label': 'Calculando vantagem elemental via PokeAPI' },
+        }),
+        createEl('span', {
+          className: 'loading-bar__label',
+          text: 'Calculando efetividade de tipos via PokeAPI...',
+        }),
+      ),
+    );
+  } else if (error) {
+    sections.push(
+      createEl(
+        'div',
+        { className: 'state-card state-card--error', attrs: { role: 'alert' } },
+        createEl(
+          'div',
+          { className: 'state-card__body' },
+          createEl('h3', { className: 'state-card__title', text: 'Não foi possível calcular vantagem elemental' }),
+          createEl('p', { className: 'state-card__message', text: error }),
+        ),
+      ),
+    );
+  } else if (relationsMap) {
+    const matchup = calculateHeadToHeadMatchup(pokemonA, pokemonB, relationsMap);
+
+    const matchupSection = createEl(
+      'section',
+      { className: 'dialog-section' },
+      createEl('h3', { className: 'dialog-section__title', text: 'Vantagem Elemental Direta (STAB)' }),
+      createEl(
+        'div',
+        { className: 'matchup-grid' },
+        createEl(
+          'div',
+          { className: 'matchup-card' },
+          createEl('h4', {
+            className: 'matchup-card__title',
+            text: `${pokemonA.displayName} atacando ${pokemonB.displayName}`,
+          }),
+          createEl(
+            'ul',
+            { className: 'matchup-chips', attrs: { role: 'list' } },
+            ...matchup.aAttackingB.map(createMatchupChip),
+          ),
+        ),
+        createEl(
+          'div',
+          { className: 'matchup-card' },
+          createEl('h4', {
+            className: 'matchup-card__title',
+            text: `${pokemonB.displayName} atacando ${pokemonA.displayName}`,
+          }),
+          createEl(
+            'ul',
+            { className: 'matchup-chips', attrs: { role: 'list' } },
+            ...matchup.bAttackingA.map(createMatchupChip),
+          ),
+        ),
+      ),
+    );
+    sections.push(matchupSection);
+  }
+
+  /* Tabela semântica de comparação de atributos base */
+  const tbody = createEl('tbody');
+  for (const statA of pokemonA.stats) {
+    const statB = pokemonB.stats.find((item) => item.key === statA.key);
+    const valA = statA.value;
+    const valB = statB?.value ?? 0;
+    const diff = valA - valB;
+
+    const aWins = valA > valB;
+    const bWins = valB > valA;
+
+    const cellA = createEl(
+      'td',
+      { className: aWins ? 'compare-cell--win' : '' },
+      document.createTextNode(aWins ? `★ ${valA}` : String(valA)),
+      aWins ? createEl('span', { className: 'visually-hidden', text: ` (maior valor)` }) : null,
+    );
+
+    const cellB = createEl(
+      'td',
+      { className: bWins ? 'compare-cell--win' : '' },
+      document.createTextNode(bWins ? `★ ${valB}` : String(valB)),
+      bWins ? createEl('span', { className: 'visually-hidden', text: ` (maior valor)` }) : null,
+    );
+
+    const diffLabel = diff === 0 ? 'Empate' : diff > 0 ? `+${diff} ${pokemonA.displayName}` : `+${Math.abs(diff)} ${pokemonB.displayName}`;
+
+    tbody.append(
+      createEl(
+        'tr',
+        {},
+        createEl('th', { attrs: { scope: 'row' }, text: statA.label }),
+        cellA,
+        cellB,
+        createEl('td', {}, createEl('span', { className: 'compare-diff', text: diffLabel })),
+      ),
+    );
+  }
+
+  const totalDiff = pokemonA.totalStats - pokemonB.totalStats;
+  const totalAWins = pokemonA.totalStats > pokemonB.totalStats;
+  const totalBWins = pokemonB.totalStats > pokemonA.totalStats;
+  const totalDiffLabel =
+    totalDiff === 0
+      ? 'Empate'
+      : totalDiff > 0
+        ? `+${totalDiff} ${pokemonA.displayName}`
+        : `+${Math.abs(totalDiff)} ${pokemonB.displayName}`;
+
+  const table = createEl(
+    'table',
+    { className: 'compare-table' },
+    createEl('caption', { text: 'Comparação direta dos 6 atributos base e pontuação total' }),
+    createEl(
+      'thead',
+      {},
+      createEl(
+        'tr',
+        {},
+        createEl('th', { attrs: { scope: 'col' }, text: 'Atributo' }),
+        createEl('th', { attrs: { scope: 'col' }, text: pokemonA.displayName }),
+        createEl('th', { attrs: { scope: 'col' }, text: pokemonB.displayName }),
+        createEl('th', { attrs: { scope: 'col' }, text: 'Vantagem' }),
+      ),
+    ),
+    tbody,
+    createEl(
+      'tfoot',
+      {},
+      createEl(
+        'tr',
+        {},
+        createEl('th', { attrs: { scope: 'row' }, text: 'Total' }),
+        createEl('td', {
+          className: totalAWins ? 'compare-cell--win' : '',
+          text: totalAWins ? `★ ${pokemonA.totalStats}` : String(pokemonA.totalStats),
+        }),
+        createEl('td', {
+          className: totalBWins ? 'compare-cell--win' : '',
+          text: totalBWins ? `★ ${pokemonB.totalStats}` : String(pokemonB.totalStats),
+        }),
+        createEl('td', {}, createEl('span', { className: 'compare-diff', text: totalDiffLabel })),
+      ),
+    ),
+  );
+
+  sections.push(
+    createEl(
+      'section',
+      { className: 'dialog-section' },
+      createEl('h3', { className: 'dialog-section__title', text: 'Atributos Base' }),
+      createEl('div', { className: 'compare-table-wrap' }, table),
+    ),
+  );
+
+  elements.compareDialogContent.replaceChildren(...sections);
 };
