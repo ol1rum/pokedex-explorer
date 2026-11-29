@@ -147,8 +147,8 @@ export const analyzeTeamCoverage = (teamPokemons, relationsMap) => {
 
   const averageTotal = teamPokemons.length
     ? Math.round(
-        teamPokemons.reduce((acc, pokemon) => acc + pokemon.totalStats, 0) / teamPokemons.length,
-      )
+      teamPokemons.reduce((acc, pokemon) => acc + pokemon.totalStats, 0) / teamPokemons.length,
+    )
     : 0;
 
   return {
